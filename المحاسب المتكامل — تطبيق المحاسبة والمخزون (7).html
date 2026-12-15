@@ -1,0 +1,2276 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>المحاسب المتكامل — تطبيق المحاسبة والمخزون</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap');
+    body { font-family: 'Cairo', 'Inter', system-ui, -apple-system, sans-serif; background-color: #f1f5f9; -webkit-tap-highlight-color: transparent; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @media print {
+      body { background-color: #ffffff !important; padding: 0 !important; margin: 0 !important; }
+      .no-print { display: none !important; }
+      #printArea { display: block !important; width: 100% !important; padding: 16px !important; }
+    }
+  </style>
+</head>
+<body class="text-slate-800 pb-24">
+
+  <!-- Top App Bar -->
+  <header class="bg-[#1B365D] text-white sticky top-0 z-30 shadow-md no-print">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <button id="btnCompanyProfile" type="button" class="flex items-center gap-2.5 min-w-0 text-right group">
+        <div id="headerLogoBox" class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0 overflow-hidden border border-white/15">
+          <i data-lucide="calculator" class="w-5 h-5 text-white"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1">
+            <h1 id="headerCompanyName" class="text-base font-bold truncate">المحاسب المتكامل</h1>
+            <i data-lucide="pencil" class="w-3 h-3 text-slate-300 opacity-80 shrink-0"></i>
+          </div>
+          <p id="headerCompanySub" class="text-[11px] text-slate-200 truncate">إدارة المخزن والمبيعات والخزنة</p>
+        </div>
+      </button>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btnBackup" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold flex items-center gap-1 transition">
+          <i data-lucide="cloud" class="w-3.5 h-3.5"></i>
+          <span>نسخ احتياطي</span>
+        </button>
+        <button id="btnResetDemo" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-rose-500/80 text-xs font-semibold flex items-center gap-1 transition" title="إعادة ضبط">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main id="appMain" class="max-w-3xl mx-auto px-3 pt-4 space-y-4 no-print"></main>
+
+  <!-- Printable Invoice Area (Visible only in Print / PDF) -->
+  <section id="printArea" class="hidden bg-white text-slate-900"></section>
+
+  <!-- Bottom Navigation Bar (Android Style) -->
+  <nav class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-30 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] no-print">
+    <div class="max-w-3xl mx-auto grid grid-cols-5 h-16">
+      <button data-tab="dashboard" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-xs font-semibold text-[#1B365D]">
+        <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+        <span>الرئيسية</span>
+      </button>
+      <button data-tab="invoices" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-xs font-semibold text-slate-500">
+        <i data-lucide="receipt" class="w-5 h-5"></i>
+        <span>الفواتير</span>
+      </button>
+      <button data-tab="inventory" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-xs font-semibold text-slate-500">
+        <i data-lucide="package" class="w-5 h-5"></i>
+        <span>المخزن</span>
+      </button>
+      <button data-tab="parties" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-xs font-semibold text-slate-500">
+        <i data-lucide="users" class="w-5 h-5"></i>
+        <span>الحسابات</span>
+      </button>
+      <button data-tab="finance" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-xs font-semibold text-slate-500">
+        <i data-lucide="wallet" class="w-5 h-5"></i>
+        <span>الخزنة</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold shadow-lg transition-all no-print"></div>
+
+  <!-- Modal Backdrop -->
+  <div id="modalBackdrop" class="fixed inset-0 bg-slate-900/50 z-40 hidden items-end sm:items-center justify-center p-0 sm:p-4 no-print">
+    <div id="modalContent" class="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-5 max-h-[90vh] overflow-y-auto shadow-xl"></div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'mohaseb_android_v1';
+
+    const DEFAULT_EXPENSE_CATEGORIES = [
+      'إيجار', 'رواتب', 'كهرباء ومياه', 'نقل وشحن', 'صيانة',
+      'تسويق وإعلان', 'ضرائب ورسوم', 'اتصالات وإنترنت', 'ضيافة ونظافة',
+      'سحب أرباح', 'مصروفات أخرى'
+    ];
+
+    function getDefaultState() {
+      return {
+        expenseCategories: [...DEFAULT_EXPENSE_CATEGORIES],
+        company: {
+          name: 'المحاسب المتكامل',
+          subtitle: 'إدارة المخزن والمبيعات والخزنة',
+          phone: '',
+          address: '',
+          logoDataUrl: ''
+        },
+        cashOpening: 50000,
+        lastBackupAt: '',
+        items: [
+          { id: 'ITM-001', name: 'لابتوب ديل', category: 'إلكترونيات', unit: 'قطعة', buyPrice: 15000, sellPrice: 18500, openingStock: 10, reorderLevel: 5 }
+        ],
+        customers: [
+          { id: 'CUS-001', name: 'شركة النور للتجارة', phone: '010-0000-0000', address: 'القاهرة', openingBalance: 0 }
+        ],
+        suppliers: [
+          { id: 'SUP-001', name: 'المؤسسة الدولية', phone: '011-0000-0000', address: 'الجيزة', openingBalance: 0 }
+        ],
+        purchases: [
+          { id: 'PUR-1001', date: '2026-12-01', itemId: 'ITM-001', qty: 5, unitCost: 15000, supplierId: 'SUP-001', paid: 50000, notes: 'فاتورة شراء افتتاحية' }
+        ],
+        sales: [
+          { id: 'SAL-1001', date: '2026-12-05', itemId: 'ITM-001', qty: 3, unitPrice: 18500, unitCost: 15000, customerId: 'CUS-001', collected: 55500, notes: 'فاتورة بيع' }
+        ],
+        expenses: [
+          { id: 'EXP-1001', date: '2026-12-10', category: 'إيجار', desc: 'إيجار المقر لشهر ديسمبر', amount: 5000, method: 'نقدي (الخزنة)', notes: 'مصروف تشغيلي' }
+        ],
+        cashMoves: [
+          { id: 'TR-1001', date: '2026-12-01', type: 'إيداع / وارد', desc: 'إيداع رأس مال إضافي', amount: 10000 }
+        ],
+        stocktakes: [
+          { id: 'STK-1001', date: '2026-12-15', itemId: 'ITM-001', bookQty: 12, actualQty: 12, unitCost: 15000, notes: 'جرد دوري' }
+        ]
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return getDefaultState();
+        const parsed = JSON.parse(raw);
+        const def = getDefaultState();
+        return {
+          ...def,
+          ...parsed,
+          company: { ...def.company, ...(parsed.company || {}) },
+          expenseCategories: Array.isArray(parsed.expenseCategories) && parsed.expenseCategories.length
+            ? parsed.expenseCategories
+            : [...DEFAULT_EXPENSE_CATEGORIES]
+        };
+      } catch (e) {
+        return getDefaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    let state = loadState();
+    let activeTab = 'dashboard';
+    let subTabs = { invoices: 'saleForm', inventory: 'stock', parties: 'customers', finance: 'treasury' };
+    let dashChart = null;
+
+    let draftSaleLines = [{ itemId: '', qty: 1, unitPrice: 0 }];
+    let draftBuyLines = [{ itemId: '', qty: 1, unitCost: 0 }];
+    let draftSalePayType = 'كاش';
+    let draftBuyPayType = 'كاش';
+    let draftSaleMeta = {};
+    let draftBuyMeta = {};
+    let editingSaleId = null;
+    let editingSaleMeta = null;
+    let editingBuyId = null;
+    let editingBuyMeta = null;
+
+    const fmt = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const fmtInt = (n) => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
+    const todayStr = () => new Date().toISOString().slice(0, 10);
+
+    function esc(str) {
+      return String(str ?? '').replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.add('hidden'), 3000);
+    }
+
+    function openModal(html) {
+      document.getElementById('modalContent').innerHTML = html;
+      const b = document.getElementById('modalBackdrop');
+      b.classList.remove('hidden');
+      b.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeModal() {
+      const b = document.getElementById('modalBackdrop');
+      b.classList.add('hidden');
+      b.classList.remove('flex');
+    }
+
+    document.getElementById('modalBackdrop').addEventListener('click', (e) => {
+      if (e.target.id === 'modalBackdrop') closeModal();
+    });
+
+    function renderHeaderBrand() {
+      const c = state.company || {};
+      const nameEl = document.getElementById('headerCompanyName');
+      const subEl = document.getElementById('headerCompanySub');
+      const logoBox = document.getElementById('headerLogoBox');
+      nameEl.textContent = c.name || 'المحاسب المتكامل';
+      subEl.textContent = c.subtitle || 'إدارة المخزن والمبيعات والخزنة';
+      document.title = `${c.name || 'المحاسب المتكامل'} — تطبيق المحاسبة والمخزون`;
+      if (c.logoDataUrl) {
+        logoBox.innerHTML = `<img src="${c.logoDataUrl}" alt="شعار الشركة" class="w-full h-full object-cover bg-white" />`;
+      } else {
+        logoBox.innerHTML = `<i data-lucide="calculator" class="w-5 h-5 text-white"></i>`;
+      }
+    }
+
+    // ── Computed Metrics ──
+    function getItemStock(itemId) {
+      const item = state.items.find(i => i.id === itemId);
+      if (!item) return { bought: 0, sold: 0, current: 0, value: 0, status: 'نفذ' };
+      const bought = state.purchases.filter(p => p.itemId === itemId).reduce((s, p) => s + Number(p.qty || 0), 0);
+      const sold = state.sales.filter(s => s.itemId === itemId).reduce((s, x) => s + Number(x.qty || 0), 0);
+      const current = Number(item.openingStock || 0) + bought - sold;
+      const status = current <= 0 ? 'نفذ' : (current <= Number(item.reorderLevel || 0) ? 'يحتاج طلب' : 'متوفر');
+      return { bought, sold, current, value: current * Number(item.buyPrice || 0), status };
+    }
+
+    function getCustomerStats(custId) {
+      const c = state.customers.find(x => x.id === custId);
+      if (!c) return { totalSales: 0, collected: 0, balance: 0 };
+      const rows = state.sales.filter(s => s.customerId === custId);
+      const totalSales = rows.reduce((s, x) => s + Number(x.qty) * Number(x.unitPrice), 0);
+      const collected = rows.reduce((s, x) => s + Number(x.collected || 0), 0);
+      const balance = Number(c.openingBalance || 0) + totalSales - collected;
+      return { totalSales, collected, balance };
+    }
+
+    function getSupplierStats(suppId) {
+      const sup = state.suppliers.find(x => x.id === suppId);
+      if (!sup) return { totalPurchases: 0, paid: 0, balance: 0 };
+      const rows = state.purchases.filter(p => p.supplierId === suppId);
+      const totalPurchases = rows.reduce((s, x) => s + Number(x.qty) * Number(x.unitCost), 0);
+      const paid = rows.reduce((s, x) => s + Number(x.paid || 0), 0);
+      const balance = Number(sup.openingBalance || 0) + totalPurchases - paid;
+      return { totalPurchases, paid, balance };
+    }
+
+    function getMetrics() {
+      const totalSales = state.sales.reduce((s, x) => s + Number(x.qty) * Number(x.unitPrice), 0);
+      const totalCogs = state.sales.reduce((s, x) => s + Number(x.qty) * Number(x.unitCost), 0);
+      const grossProfit = totalSales - totalCogs;
+      const totalPurchases = state.purchases.reduce((s, x) => s + Number(x.qty) * Number(x.unitCost), 0);
+      const totalExpenses = state.expenses.reduce((s, x) => s + Number(x.amount || 0), 0);
+      const netProfit = grossProfit - totalExpenses;
+      const invValue = state.items.reduce((s, item) => s + getItemStock(item.id).value, 0);
+
+      const salesCollected = state.sales.reduce((s, x) => s + Number(x.collected || 0), 0);
+      const purchasesPaid = state.purchases.reduce((s, x) => s + Number(x.paid || 0), 0);
+      const cashExpenses = state.expenses.filter(e => e.method === 'نقدي (الخزنة)' || e.method === 'كاش (نقدي الخزنة)').reduce((s, e) => s + Number(e.amount || 0), 0);
+      const manualIn = state.cashMoves.filter(m => m.type === 'إيداع / وارد').reduce((s, m) => s + Number(m.amount || 0), 0);
+      const manualOut = state.cashMoves.filter(m => m.type === 'سحب / صادر').reduce((s, m) => s + Number(m.amount || 0), 0);
+
+      const totalCashIn = salesCollected + manualIn;
+      const totalCashOut = purchasesPaid + cashExpenses + manualOut;
+      const cashBalance = Number(state.cashOpening || 0) + totalCashIn - totalCashOut;
+
+      const receivables = state.customers.reduce((s, c) => s + getCustomerStats(c.id).balance, 0);
+      const payables = state.suppliers.reduce((s, sup) => s + getSupplierStats(sup.id).balance, 0);
+
+      return { totalSales, totalCogs, grossProfit, totalPurchases, totalExpenses, netProfit, invValue, totalCashIn, totalCashOut, cashBalance, receivables, payables };
+    }
+
+    function groupInvoices(rows, type) {
+      const map = new Map();
+      rows.forEach(r => {
+        if (!map.has(r.id)) {
+          map.set(r.id, {
+            id: r.id,
+            date: r.date,
+            partyId: type === 'sale' ? r.customerId : r.supplierId,
+            lines: [],
+            total: 0,
+            paid: 0,
+            costTotal: 0
+          });
+        }
+        const g = map.get(r.id);
+        g.lines.push(r);
+        if (type === 'sale') {
+          g.total += Number(r.qty) * Number(r.unitPrice);
+          g.costTotal += Number(r.qty) * Number(r.unitCost);
+          g.paid += Number(r.collected || 0);
+        } else {
+          g.total += Number(r.qty) * Number(r.unitCost);
+          g.paid += Number(r.paid || 0);
+        }
+      });
+      return Array.from(map.values()).reverse();
+    }
+
+
+    function getNextInvoiceNo(prefix, rows, startFrom = 1000, pad = 0) {
+      let maxNum = startFrom;
+      const re = new RegExp('^' + prefix + '-(\\d+)$');
+      rows.forEach(r => {
+        const m = String(r.id || '').trim().match(re);
+        if (m) {
+          const n = parseInt(m[1], 10);
+          if (n > maxNum) maxNum = n;
+        }
+      });
+      const next = maxNum + 1;
+      return `${prefix}-${pad > 0 ? String(next).padStart(pad, '0') : next}`;
+    }
+
+    // ── Renderers ──
+    function render() {
+      renderHeaderBrand();
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isAct = btn.dataset.tab === activeTab;
+        btn.classList.toggle('text-[#1B365D]', isAct);
+        btn.classList.toggle('text-slate-400', !isAct);
+      });
+
+      const main = document.getElementById('appMain');
+      if (activeTab === 'dashboard') renderDashboard(main);
+      else if (activeTab === 'invoices') renderInvoices(main);
+      else if (activeTab === 'inventory') renderInventory(main);
+      else if (activeTab === 'parties') renderParties(main);
+      else if (activeTab === 'finance') renderFinance(main);
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderDashboard(main) {
+      const m = getMetrics();
+      main.innerHTML = `
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100">
+            <div class="text-xs text-slate-500 font-semibold">إجمالي المبيعات</div>
+            <div class="text-lg font-extrabold text-[#1B365D] mt-1">${fmt(m.totalSales)} <span class="text-xs font-normal">ج.م</span></div>
+          </div>
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100">
+            <div class="text-xs text-slate-500 font-semibold">إجمالي المشتريات</div>
+            <div class="text-lg font-extrabold text-slate-700 mt-1">${fmt(m.totalPurchases)} <span class="text-xs font-normal">ج.م</span></div>
+          </div>
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100">
+            <div class="text-xs text-slate-500 font-semibold">صافي الربح (بعد المصروفات)</div>
+            <div class="text-lg font-extrabold ${m.netProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'} mt-1">${fmt(m.netProfit)} <span class="text-xs font-normal">ج.م</span></div>
+          </div>
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100">
+            <div class="text-xs text-slate-500 font-semibold">رصيد الخزنة الحالي</div>
+            <div class="text-lg font-extrabold text-sky-700 mt-1">${fmt(m.cashBalance)} <span class="text-xs font-normal">ج.م</span></div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
+          <h2 class="text-sm font-bold text-[#1B365D] mb-3">مقارنة الأداء المالي (ج.م)</h2>
+          <div class="relative h-60">
+            <canvas id="dashChartCanvas"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2.5 text-sm">
+          <h2 class="text-sm font-bold text-[#1B365D] pb-1 border-b border-slate-100">ملخص الحسابات اللحظي</h2>
+          <div class="flex justify-between"><span class="text-slate-600">مجمل ربح المبيعات</span><span class="font-bold">${fmt(m.grossProfit)} ج.م</span></div>
+          <div class="flex justify-between"><span class="text-slate-600">إجمالي المصروفات</span><span class="font-bold text-rose-600">-${fmt(m.totalExpenses)} ج.م</span></div>
+          <div class="flex justify-between"><span class="text-slate-600">قيمة المخزون (بسعر الشراء)</span><span class="font-bold">${fmt(m.invValue)} ج.م</span></div>
+          <div class="flex justify-between"><span class="text-slate-600">مستحقات لنا عند العملاء</span><span class="font-bold text-amber-600">${fmt(m.receivables)} ج.م</span></div>
+          <div class="flex justify-between"><span class="text-slate-600">مستحقات علينا للموردين</span><span class="font-bold text-rose-600">${fmt(m.payables)} ج.م</span></div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <button onclick="goTab('invoices','saleForm')" class="py-3 rounded-xl bg-[#1B365D] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm active:scale-95 transition">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i> فاتورة بيع جديدة
+          </button>
+          <button onclick="goTab('invoices','buyForm')" class="py-3 rounded-xl bg-white border border-[#1B365D] text-[#1B365D] font-bold text-sm flex items-center justify-center gap-2 shadow-sm active:scale-95 transition">
+            <i data-lucide="shopping-cart" class="w-4 h-4"></i> فاتورة شراء جديدة
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <button onclick="openCompanyModal()" class="py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition">
+            <i data-lucide="building-2" class="w-4 h-4 text-[#1B365D]"></i> اسم وشعار الشركة
+          </button>
+          <button onclick="openBackupModal()" class="py-2.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-800 font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition">
+            <i data-lucide="cloud-upload" class="w-4 h-4"></i> نسخ احتياطي (Drive)
+          </button>
+        </div>
+      `;
+
+      const ctx = document.getElementById('dashChartCanvas').getContext('2d');
+      if (dashChart) dashChart.destroy();
+      dashChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['المبيعات', 'المشتريات', 'المصروفات', 'صافي الربح', 'الخزنة'],
+          datasets: [{
+            data: [m.totalSales, m.totalPurchases, m.totalExpenses, m.netProfit, m.cashBalance],
+            backgroundColor: ['#1B365D', '#2B5B84', '#E11D48', '#059669', '#0284C7'],
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+    }
+
+    function subTabBar(group, options) {
+      return `
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar bg-slate-200/70 p-1 rounded-xl">
+          ${options.map(o => `
+            <button onclick="setSubTab('${group}','${o.id}')" class="flex-1 whitespace-nowrap px-3 py-2 rounded-lg text-xs font-bold transition ${subTabs[group] === o.id ? 'bg-white text-[#1B365D] shadow-sm' : 'text-slate-600'}">${o.label}</button>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderInvoices(main) {
+      const sub = subTabs.invoices;
+      let html = subTabBar('invoices', [
+        { id: 'saleForm', label: editingSaleId ? 'تعديل بيع' : 'فاتورة بيع' },
+        { id: 'buyForm', label: editingBuyId ? 'تعديل شراء' : 'فاتورة شراء' },
+        { id: 'salesLog', label: 'سجل المبيعات' },
+        { id: 'buyLog', label: 'سجل المشتريات' }
+      ]);
+
+      if (sub === 'saleForm') {
+        const isEdit = Boolean(editingSaleId);
+        const defaultNo = isEdit ? editingSaleMeta.invNo : (draftSaleMeta.invNo || getNextInvoiceNo('SAL', state.sales));
+        const defaultDate = isEdit ? editingSaleMeta.date : (draftSaleMeta.date || todayStr());
+        const defaultCust = isEdit ? editingSaleMeta.customerId : (draftSaleMeta.customerId || state.customers[0]?.id || '');
+        const total = draftSaleLines.reduce((s, l) => s + Number(l.unitPrice || 0) * Number(l.qty || 0), 0);
+        const defaultPaid = isEdit ? editingSaleMeta.paidTotal : (draftSalePayType === 'آجل' ? 0 : total);
+
+        html += `
+          <form id="saleInvForm" class="bg-white rounded-2xl p-4 shadow-sm border ${isEdit ? 'border-amber-300 ring-2 ring-amber-100' : 'border-slate-100'} space-y-3">
+            <div class="flex justify-between items-center">
+              <h2 class="text-sm font-bold text-[#1B365D]">${isEdit ? `تعديل فاتورة بيع (${esc(editingSaleId)})` : 'إصدار وترحيل فاتورة بيع'}</h2>
+              ${isEdit ? `<button type="button" onclick="cancelEditSale()" class="text-xs text-rose-600 font-bold underline">إلغاء التعديل</button>` : ''}
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
+              <div>
+                <label class="block text-slate-500 mb-1 font-semibold">رقم الفاتورة</label>
+                <input id="sInvNo" type="text" value="${esc(defaultNo)}" onchange="syncDraftSaleMeta()" required class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-bold" />
+              </div>
+              <div>
+                <label class="block text-slate-500 mb-1 font-semibold">التاريخ</label>
+                <input id="sDate" type="date" value="${esc(defaultDate)}" onchange="syncDraftSaleMeta()" required class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+              </div>
+            </div>
+            <div class="text-xs">
+              <label class="block text-slate-500 mb-1 font-semibold">العميل</label>
+              <select id="sCust" onchange="syncDraftSaleMeta()" required class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white">
+                ${state.customers.map(c => `<option value="${esc(c.id)}" ${c.id === defaultCust ? 'selected' : ''}>${esc(c.name)} (${esc(c.id)})</option>`).join('')}
+              </select>
+            </div>
+            <div class="space-y-2">
+              <div class="flex justify-between items-center">
+                <span class="text-xs font-bold text-slate-700">الأصناف (يمكنك تعديل سعر البيع والكمية)</span>
+                <button type="button" onclick="addSaleLine()" class="text-xs font-bold text-[#1B365D] flex items-center gap-1"><i data-lucide="plus" class="w-3.5 h-3.5"></i> إضافة صنف</button>
+              </div>
+              ${draftSaleLines.map((l, idx) => {
+                const lineTot = Number(l.unitPrice || 0) * Number(l.qty || 0);
+                return `
+                  <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-xs space-y-1.5">
+                    <div class="flex gap-1.5 items-center">
+                      <select onchange="updateSaleLine(${idx},'itemId',this.value)" class="flex-1 px-2 py-1.5 rounded-lg border border-slate-200 bg-white">
+                        <option value="">اختر الصنف...</option>
+                        ${state.items.map(x => `<option value="${esc(x.id)}" ${l.itemId === x.id ? 'selected' : ''}>${esc(x.name)} (متاح: ${getItemStock(x.id).current})</option>`).join('')}
+                      </select>
+                      <button type="button" onclick="removeSaleLine(${idx})" class="text-rose-500 p-1"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5 items-center">
+                      <div>
+                        <span class="text-[10px] text-slate-400 block">الكمية</span>
+                        <input type="number" min="1" value="${l.qty}" onchange="updateSaleLine(${idx},'qty',this.value)" class="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-center bg-white" />
+                      </div>
+                      <div>
+                        <span class="text-[10px] text-slate-400 block">سعر البيع (ج.م)</span>
+                        <input type="number" min="0" step="0.01" value="${l.unitPrice}" onchange="updateSaleLine(${idx},'unitPrice',this.value)" class="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-center bg-white font-bold text-emerald-700" />
+                      </div>
+                      <div class="text-left">
+                        <span class="text-[10px] text-slate-400 block">الإجمالي</span>
+                        <span class="font-bold text-[#1B365D]">${fmt(lineTot)}</span>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-xs pt-2 border-t border-slate-100">
+              <div>
+                <label class="block text-slate-500 mb-1 font-semibold">طريقة الدفع</label>
+                <select id="sPayType" onchange="onSalePayTypeChange(this.value, ${total})" class="w-full px-2 py-2 rounded-lg border border-slate-200 bg-white font-bold">
+                  <option value="كاش" ${draftSalePayType === 'كاش' ? 'selected' : ''}>كاش</option>
+                  <option value="آجل" ${draftSalePayType === 'آجل' ? 'selected' : ''}>آجل</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-slate-500 mb-1 font-semibold">الإجمالي</label>
+                <div class="px-2 py-2 rounded-lg bg-slate-100 font-extrabold text-[#1B365D] truncate">${fmt(total)}</div>
+              </div>
+              <div>
+                <label class="block text-slate-500 mb-1 font-semibold">المحصل (ج.م)</label>
+                <input id="sPaid" type="number" step="0.01" min="0" value="${defaultPaid}" class="w-full px-2 py-2 rounded-lg border border-slate-200 font-bold" />
+              </div>
+            </div>
+            <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+              <input id="sUpdateDefaultPrice" type="checkbox" class="rounded border-slate-300" />
+              <span>تحديث سعر البيع الافتراضي للصنف في المخزن بالسعر الجديد</span>
+            </label>
+            <button type="submit" class="w-full py-3 rounded-xl bg-[#1B365D] text-white font-bold text-sm shadow-sm active:scale-95 transition">
+              ${isEdit ? 'حفظ تعديلات فاتورة البيع' : 'حفظ وترحيل إلى سجل المبيعات والمخزن'}
+            </button>
+          </form>
+        `;
+      } else if (sub === 'buyForm') {
+        const isEdit = Boolean(editingBuyId);
+        const defaultNo = isEdit ? editingBuyMeta.invNo : (draftBuyMeta.invNo || getNextInvoiceNo('PUR', state.purchases));
+        const defaultDate = isEdit ? editingBuyMeta.date : (draftBuyMeta.date || todayStr());
+        const defaultSupp = isEdit ? editingBuyMeta.supplierId : (draftBuyMeta.supplierId || state.suppliers[0]?.id || '');
+        const total = draftBuyLines.reduce((s, l) => s + Number(l.unitCost || 0) * Number(l.qty || 0), 0);
+        const defaultPaid = isEdit ? editingBuyMeta.paidTotal : (draftBuyPayType === 'آجل' ? 0 : total);
+
+        html += `
+          <form id="buyInvForm" class="bg-white rounded-2xl p-4 shadow-sm border ${isEdit ? 'border-amber-300 ring-2 ring-amber-100' : 'border-slate-100'} space-y-3">
+            <div class="flex justify-between items-center">
+              <h2 class="text-sm font-bold text-[#1B365D]">${isEdit ? `تعديل فاتورة شراء (${esc(editingBuyId)})` : 'إصدار وترحيل فاتورة شراء'}</h2>
+              ${isEdit ? `<button type="button" onclick="cancelEditBuy()" class="text-xs text-rose-600 font-bold underline">إلغاء التعديل</button>` : ''}
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
+              <div>
+                <label class="block text-slate-500 mb-1 font-semibold">رقم الفاتورة</label>
+                <input id="bInvNo" type="text" value="${esc(defaultNo)}" onchange="syncDraftBuyMeta()" required class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-bold" />
+              </div>
+              <div>
+                <label class="block text-slate-500 mb-1 font-semibold">التاريخ</label>
+                <input id="bDate" type="date" value="${esc(defaultDate)}" onchange="syncDraftBuyMeta()" required class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+              </div>
+            </div>
+            <div class="text-xs">
+              <label class="block text-slate-500 mb-1 font-semibold">المورد</label>
+              <select id="bSupp" onchange="syncDraftBuyMeta()" required class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white">
+                ${state.suppliers.map(s => `<option value="${esc(s.id)}" ${s.id === defaultSupp ? 'selected' : ''}>${esc(s.name)} (${esc(s.id)})</option>`).join('')}
+              </select>
+            </div>
+            <div class="space-y-2">
+              <div class="flex justify-between items-center">
+                <span class="text-xs font-bold text-slate-700">الأصناف (يمكنك تعديل سعر الشراء والكمية)</span>
+                <button type="button" onclick="addBuyLine()" class="text-xs font-bold text-[#1B365D] flex items-center gap-1"><i data-lucide="plus" class="w-3.5 h-3.5"></i> إضافة صنف</button>
+              </div>
+              ${draftBuyLines.map((l, idx) => {
+                const lineTot = Number(l.unitCost || 0) * Number(l.qty || 0);
+                return `
+                  <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-xs space-y-1.5">
+                    <div class="flex gap-1.5 items-center">
+                      <select onchange="updateBuyLine(${idx},'itemId',this.value)" class="flex-1 px-2 py-1.5 rounded-lg border border-slate-200 bg-white">
+                        <option value="">اختر الصنف...</option>
+                        ${state.items.map(x => `<option value="${esc(x.id)}" ${l.itemId === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}
+                      </select>
+                      <button type="button" onclick="removeBuyLine(${idx})" class="text-rose-500 p-1"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5 items-center">
+                      <div>
+                        <span class="text-[10px] text-slate-400 block">الكمية</span>
+                        <input type="number" min="1" value="${l.qty}" onchange="updateBuyLine(${idx},'qty',this.value)" class="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-center bg-white" />
+                      </div>
+                      <div>
+                        <span class="text-[10px] text-slate-400 block">سعر الشراء (ج.م)</span>
+                        <input type="number" min="0" step="0.01" value="${l.unitCost}" onchange="updateBuyLine(${idx},'unitCost',this.value)" class="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-center bg-white font-bold" />
+                      </div>
+                      <div class="text-left">
+                        <span class="text-[10px] text-slate-400 block">الإجمالي</span>
+                        <span class="font-bold text-[#1B365D]">${fmt(lineTot)}</span>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-xs pt-2 border-t border-slate-100">
+              <div>
+                <label class="block text-slate-500 mb-1 font-semibold">طريقة الدفع</label>
+                <select id="bPayType" onchange="onBuyPayTypeChange(this.value, ${total})" class="w-full px-2 py-2 rounded-lg border border-slate-200 bg-white font-bold">
+                  <option value="كاش" ${draftBuyPayType === 'كاش' ? 'selected' : ''}>كاش</option>
+                  <option value="آجل" ${draftBuyPayType === 'آجل' ? 'selected' : ''}>آجل</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-slate-500 mb-1 font-semibold">الإجمالي</label>
+                <div class="px-2 py-2 rounded-lg bg-slate-100 font-extrabold text-[#1B365D] truncate">${fmt(total)}</div>
+              </div>
+              <div>
+                <label class="block text-slate-500 mb-1 font-semibold">المدفوع (ج.م)</label>
+                <input id="bPaid" type="number" step="0.01" min="0" value="${defaultPaid}" class="w-full px-2 py-2 rounded-lg border border-slate-200 font-bold" />
+              </div>
+            </div>
+            <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+              <input id="bUpdateDefaultPrice" type="checkbox" checked class="rounded border-slate-300" />
+              <span>تحديث سعر الشراء الافتراضي للصنف في المخزن بالسعر الجديد</span>
+            </label>
+            <button type="submit" class="w-full py-3 rounded-xl bg-[#1B365D] text-white font-bold text-sm shadow-sm active:scale-95 transition">
+              ${isEdit ? 'حفظ تعديلات فاتورة الشراء' : 'حفظ وترحيل إلى سجل المشتريات والمخزن'}
+            </button>
+          </form>
+        `;
+      } else if (sub === 'salesLog') {
+        const grouped = groupInvoices(state.sales, 'sale');
+        html += `<div class="space-y-2.5">${grouped.length ? grouped.map(inv => {
+          const cu = state.customers.find(x => x.id === inv.partyId);
+          const prof = inv.total - inv.costTotal;
+          const rem = inv.total - inv.paid;
+          const itemsSummary = inv.lines.map(l => {
+            const it = state.items.find(x => x.id === l.itemId);
+            return `${it ? it.name : l.itemId} × ${l.qty}`;
+          }).join('، ');
+          return `
+            <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 text-xs space-y-2">
+              <div class="flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-md bg-[#1B365D]/10 text-[#1B365D] font-extrabold">${esc(inv.id)}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${rem <= 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">${rem <= 0 ? 'كاش' : 'آجل'}</span>
+                  <span class="text-[11px] text-slate-500">${esc(inv.date)}</span>
+                </div>
+                <span class="font-extrabold text-sm text-[#1B365D]">${fmt(inv.total)} ج.م</span>
+              </div>
+              <div class="flex items-center gap-1.5 text-slate-700 font-bold bg-slate-50 px-2.5 py-1.5 rounded-lg">
+                <i data-lucide="user" class="w-3.5 h-3.5 text-[#1B365D] shrink-0"></i>
+                <span>العميل: ${esc(cu ? cu.name : inv.partyId)}</span>
+              </div>
+              <div class="text-slate-600 text-[11px] px-0.5">${esc(itemsSummary)}</div>
+              <div class="grid grid-cols-3 gap-1.5 text-center bg-slate-50 rounded-lg p-1.5 text-[11px]">
+                <div><span class="text-slate-400 block">المحصل</span><b class="text-slate-700">${fmt(inv.paid)}</b></div>
+                <div><span class="text-slate-400 block">المتبقي</span><b class="${rem > 0 ? 'text-amber-600' : 'text-slate-700'}">${fmt(rem)}</b></div>
+                <div><span class="text-slate-400 block">الربح</span><b class="text-emerald-600">${fmt(prof)}</b></div>
+              </div>
+              <div class="flex gap-2 pt-1 border-t border-slate-100">
+                <button type="button" onclick="editSaleInvoice('${esc(inv.id)}')" class="flex-1 py-1.5 rounded-lg bg-amber-50 text-amber-700 font-bold flex items-center justify-center gap-1">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i> تعديل
+                </button>
+                <button type="button" onclick="openPrintPreview('sale','${esc(inv.id)}')" class="flex-1 py-1.5 rounded-lg bg-sky-50 text-sky-700 font-bold flex items-center justify-center gap-1">
+                  <i data-lucide="printer" class="w-3.5 h-3.5"></i> طباعة PDF
+                </button>
+                <button type="button" onclick="confirmDeleteInvoice('sale','${esc(inv.id)}')" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-600 font-bold flex items-center justify-center">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('') : '<div class="text-center text-xs text-slate-400 py-8">لا توجد فواتير بيع مسجلة</div>'}</div>`;
+      } else {
+        const grouped = groupInvoices(state.purchases, 'buy');
+        html += `<div class="space-y-2.5">${grouped.length ? grouped.map(inv => {
+          const su = state.suppliers.find(x => x.id === inv.partyId);
+          const rem = inv.total - inv.paid;
+          const itemsSummary = inv.lines.map(l => {
+            const it = state.items.find(x => x.id === l.itemId);
+            return `${it ? it.name : l.itemId} × ${l.qty}`;
+          }).join('، ');
+          return `
+            <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 text-xs space-y-2">
+              <div class="flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-md bg-[#1B365D]/10 text-[#1B365D] font-extrabold">${esc(inv.id)}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${rem <= 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">${rem <= 0 ? 'كاش' : 'آجل'}</span>
+                  <span class="text-[11px] text-slate-500">${esc(inv.date)}</span>
+                </div>
+                <span class="font-extrabold text-sm text-[#1B365D]">${fmt(inv.total)} ج.م</span>
+              </div>
+              <div class="flex items-center gap-1.5 text-slate-700 font-bold bg-slate-50 px-2.5 py-1.5 rounded-lg">
+                <i data-lucide="truck" class="w-3.5 h-3.5 text-[#1B365D] shrink-0"></i>
+                <span>المورد: ${esc(su ? su.name : inv.partyId)}</span>
+              </div>
+              <div class="text-slate-600 text-[11px] px-0.5">${esc(itemsSummary)}</div>
+              <div class="grid grid-cols-2 gap-1.5 text-center bg-slate-50 rounded-lg p-1.5 text-[11px]">
+                <div><span class="text-slate-400 block">المدفوع</span><b class="text-emerald-700">${fmt(inv.paid)} ج.م</b></div>
+                <div><span class="text-slate-400 block">المتبقي للمورد</span><b class="${rem > 0 ? 'text-rose-600' : 'text-slate-700'}">${fmt(rem)} ج.م</b></div>
+              </div>
+              <div class="flex gap-2 pt-1 border-t border-slate-100">
+                <button type="button" onclick="editBuyInvoice('${esc(inv.id)}')" class="flex-1 py-1.5 rounded-lg bg-amber-50 text-amber-700 font-bold flex items-center justify-center gap-1">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i> تعديل
+                </button>
+                <button type="button" onclick="openPrintPreview('buy','${esc(inv.id)}')" class="flex-1 py-1.5 rounded-lg bg-sky-50 text-sky-700 font-bold flex items-center justify-center gap-1">
+                  <i data-lucide="printer" class="w-3.5 h-3.5"></i> طباعة PDF
+                </button>
+                <button type="button" onclick="confirmDeleteInvoice('buy','${esc(inv.id)}')" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-600 font-bold flex items-center justify-center">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('') : '<div class="text-center text-xs text-slate-400 py-8">لا توجد فواتير شراء مسجلة</div>'}</div>`;
+      }
+
+      main.innerHTML = html;
+
+      const sf = document.getElementById('saleInvForm');
+      if (sf) sf.addEventListener('submit', submitSaleInvoice);
+      const bf = document.getElementById('buyInvForm');
+      if (bf) bf.addEventListener('submit', submitBuyInvoice);
+    }
+
+    function renderInventory(main) {
+      const sub = subTabs.inventory;
+      let html = subTabBar('inventory', [
+        { id: 'stock', label: 'المخزن والأصناف' },
+        { id: 'stocktake', label: 'جرد المخزن' }
+      ]);
+
+      if (sub === 'stock') {
+        html += `
+          <button onclick="openAddItemModal()" class="w-full py-2.5 rounded-xl bg-[#1B365D] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm">
+            <i data-lucide="plus" class="w-4 h-4"></i> إضافة صنف جديد للمخزن
+          </button>
+          <div class="space-y-2.5">
+            ${state.items.map(it => {
+              const st = getItemStock(it.id);
+              const badgeCls = st.status === 'متوفر' ? 'bg-emerald-100 text-emerald-700' : (st.status === 'يحتاج طلب' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-700');
+              return `
+                <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 space-y-2">
+                  <div class="flex justify-between items-start gap-2">
+                    <div>
+                      <div class="font-bold text-sm text-[#1B365D]">${esc(it.name)}</div>
+                      <div class="text-[11px] text-slate-500">${esc(it.id)} • ${esc(it.category)} • ${esc(it.unit)}</div>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${badgeCls}">${st.status}</span>
+                      <button type="button" onclick="openEditItemModal('${esc(it.id)}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-700" title="تعديل الصنف والأسعار">
+                        <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                      </button>
+                      <button type="button" onclick="confirmDeleteItem('${esc(it.id)}')" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600" title="حذف الصنف">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-3 gap-2 text-center bg-slate-50 rounded-xl p-2 text-xs">
+                    <div><div class="text-slate-400">الرصيد</div><div class="font-extrabold text-slate-800">${fmtInt(st.current)}</div></div>
+                    <div><div class="text-slate-400">سعر الشراء</div><div class="font-bold">${fmt(it.buyPrice)}</div></div>
+                    <div><div class="text-slate-400">سعر البيع</div><div class="font-bold text-emerald-700">${fmt(it.sellPrice)}</div></div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } else {
+        html += `
+          <form id="stocktakeForm" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3 text-xs">
+            <h2 class="text-sm font-bold text-[#1B365D]">تسجيل جرد فعلي</h2>
+            <div>
+              <label class="block text-slate-500 mb-1 font-semibold">الصنف</label>
+              <select id="stkItem" class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white">
+                ${state.items.map(it => `<option value="${esc(it.id)}">${esc(it.name)} (الرصيد الدفتري: ${getItemStock(it.id).current})</option>`).join('')}
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-slate-500 mb-1 font-semibold">الكمية الفعلية</label>
+                <input id="stkActual" type="number" min="0" required class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+              </div>
+              <div>
+                <label class="block text-slate-500 mb-1 font-semibold">التاريخ</label>
+                <input id="stkDate" type="date" value="${todayStr()}" required class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+              </div>
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-[#1B365D] text-white font-bold text-sm">اعتماد الجرد</button>
+          </form>
+          <div class="space-y-2">
+            ${state.stocktakes.slice().reverse().map(st => {
+              const it = state.items.find(x => x.id === st.itemId);
+              const diff = st.actualQty - st.bookQty;
+              const lbl = diff === 0 ? 'مطابق' : (diff > 0 ? `زيادة (+${diff})` : `عجز (${diff})`);
+              const cls = diff === 0 ? 'text-emerald-600' : (diff > 0 ? 'text-sky-600' : 'text-rose-600');
+              return `
+                <div class="bg-white rounded-xl p-3 shadow-sm border border-slate-100 text-xs space-y-2">
+                  <div class="flex justify-between items-center">
+                    <div>
+                      <div class="font-bold text-[#1B365D]">${esc(it ? it.name : st.itemId)}</div>
+                      <div class="text-slate-500">${esc(st.date)} • دفتري: ${st.bookQty} | فعلي: ${st.actualQty}</div>
+                    </div>
+                    <span class="font-bold ${cls}">${lbl}</span>
+                  </div>
+                  <div class="flex gap-2 pt-1.5 border-t border-slate-100">
+                    <button type="button" onclick="openEditStocktakeModal('${esc(st.id)}')" class="flex-1 py-1 rounded-lg bg-amber-50 text-amber-700 font-bold flex items-center justify-center gap-1">
+                      <i data-lucide="pencil" class="w-3 h-3"></i> تعديل
+                    </button>
+                    <button type="button" onclick="confirmDeleteStocktake('${esc(st.id)}')" class="px-3 py-1 rounded-lg bg-rose-50 text-rose-600 font-bold flex items-center justify-center">
+                      <i data-lucide="trash-2" class="w-3 h-3"></i>
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      main.innerHTML = html;
+      const stf = document.getElementById('stocktakeForm');
+      if (stf) stf.addEventListener('submit', submitStocktake);
+    }
+
+    function renderParties(main) {
+      const sub = subTabs.parties;
+      let html = subTabBar('parties', [
+        { id: 'customers', label: 'العملاء' },
+        { id: 'suppliers', label: 'الموردين' }
+      ]);
+
+      if (sub === 'customers') {
+        html += `
+          <button onclick="openAddPartyModal(true)" class="w-full py-2.5 rounded-xl bg-[#1B365D] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm">
+            <i data-lucide="user-plus" class="w-4 h-4"></i> إضافة عميل جديد
+          </button>
+          <div class="space-y-2.5">
+            ${state.customers.map(c => {
+              const st = getCustomerStats(c.id);
+              return `
+                <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 space-y-2">
+                  <div class="flex justify-between items-start">
+                    <div>
+                      <div class="font-bold text-sm text-[#1B365D]">${esc(c.name)}</div>
+                      <div class="text-[11px] text-slate-500">${esc(c.id)} • ${esc(c.phone)} • ${esc(c.address)}</div>
+                    </div>
+                    <div class="text-left">
+                      <div class="text-[11px] text-slate-400">المستحق</div>
+                      <div class="font-extrabold text-sm ${st.balance > 0 ? 'text-amber-600' : 'text-emerald-600'}">${fmt(st.balance)} ج.م</div>
+                    </div>
+                  </div>
+                  <div class="flex justify-between text-xs text-slate-600 bg-slate-50 rounded-lg px-3 py-1.5">
+                    <span>المبيعات: <b>${fmt(st.totalSales)}</b></span>
+                    <span>المحصل: <b>${fmt(st.collected)}</b></span>
+                  </div>
+                  <div class="flex gap-2 pt-1 border-t border-slate-100 text-xs">
+                    <button type="button" onclick="openPartyStatementModal(true,'${esc(c.id)}','summary')" class="flex-1 py-1.5 rounded-lg bg-sky-50 text-sky-700 font-bold flex items-center justify-center gap-1">
+                      <i data-lucide="file-text" class="w-3.5 h-3.5"></i> كشف حساب
+                    </button>
+                    <button type="button" onclick="openEditPartyModal(true,'${esc(c.id)}')" class="flex-1 py-1.5 rounded-lg bg-amber-50 text-amber-700 font-bold flex items-center justify-center gap-1">
+                      <i data-lucide="pencil" class="w-3.5 h-3.5"></i> تعديل
+                    </button>
+                    <button type="button" onclick="confirmDeleteParty(true,'${esc(c.id)}')" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-600 font-bold flex items-center justify-center">
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } else {
+        html += `
+          <button onclick="openAddPartyModal(false)" class="w-full py-2.5 rounded-xl bg-[#1B365D] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm">
+            <i data-lucide="user-plus" class="w-4 h-4"></i> إضافة مورد جديد
+          </button>
+          <div class="space-y-2.5">
+            ${state.suppliers.map(s => {
+              const st = getSupplierStats(s.id);
+              return `
+                <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 space-y-2">
+                  <div class="flex justify-between items-start">
+                    <div>
+                      <div class="font-bold text-sm text-[#1B365D]">${esc(s.name)}</div>
+                      <div class="text-[11px] text-slate-500">${esc(s.id)} • ${esc(s.phone)} • ${esc(s.address)}</div>
+                    </div>
+                    <div class="text-left">
+                      <div class="text-[11px] text-slate-400">المستحق</div>
+                      <div class="font-extrabold text-sm ${st.balance > 0 ? 'text-rose-600' : 'text-emerald-600'}">${fmt(st.balance)} ج.م</div>
+                    </div>
+                  </div>
+                  <div class="flex justify-between text-xs text-slate-600 bg-slate-50 rounded-lg px-3 py-1.5">
+                    <span>المشتريات: <b>${fmt(st.totalPurchases)}</b></span>
+                    <span>المدفوع: <b>${fmt(st.paid)}</b></span>
+                  </div>
+                  <div class="flex gap-2 pt-1 border-t border-slate-100 text-xs">
+                    <button type="button" onclick="openPartyStatementModal(false,'${esc(s.id)}','summary')" class="flex-1 py-1.5 rounded-lg bg-sky-50 text-sky-700 font-bold flex items-center justify-center gap-1">
+                      <i data-lucide="file-text" class="w-3.5 h-3.5"></i> كشف حساب
+                    </button>
+                    <button type="button" onclick="openEditPartyModal(false,'${esc(s.id)}')" class="flex-1 py-1.5 rounded-lg bg-amber-50 text-amber-700 font-bold flex items-center justify-center gap-1">
+                      <i data-lucide="pencil" class="w-3.5 h-3.5"></i> تعديل
+                    </button>
+                    <button type="button" onclick="confirmDeleteParty(false,'${esc(s.id)}')" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-600 font-bold flex items-center justify-center">
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      main.innerHTML = html;
+    }
+
+    function renderFinance(main) {
+      const sub = subTabs.finance;
+      const m = getMetrics();
+      let html = subTabBar('finance', [
+        { id: 'treasury', label: 'الخزنة والنقدية' },
+        { id: 'expenses', label: 'المصروفات' }
+      ]);
+
+      if (sub === 'treasury') {
+        html += `
+          <div class="bg-[#1B365D] text-white rounded-2xl p-4 shadow-sm space-y-3">
+            <div class="flex justify-between items-center">
+              <span class="text-xs text-slate-200">الرصيد الفعلي بالخزنة</span>
+              <button onclick="openCashOpeningModal()" class="text-xs underline text-slate-200">تعديل رصيد أول المدة</button>
+            </div>
+            <div class="text-2xl font-extrabold">${fmt(m.cashBalance)} ج.م</div>
+            <div class="grid grid-cols-2 gap-2 pt-2 border-t border-white/15 text-xs">
+              <div><span class="text-slate-300">إجمالي الوارد:</span> <b class="text-emerald-300">+${fmt(m.totalCashIn)}</b></div>
+              <div><span class="text-slate-300">إجمالي الصادر:</span> <b class="text-rose-300">-${fmt(m.totalCashOut)}</b></div>
+            </div>
+          </div>
+          <form id="cashMoveForm" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2.5 text-xs">
+            <h3 class="text-sm font-bold text-[#1B365D]">تسجيل حركة خزنة يدوية</h3>
+            <div class="grid grid-cols-3 gap-2">
+              <select id="cmType" class="px-2 py-2 rounded-lg border border-slate-200 bg-white">
+                <option value="إيداع / وارد">إيداع / وارد</option>
+                <option value="سحب / صادر">سحب / صادر</option>
+              </select>
+              <input id="cmAmount" type="number" step="0.01" min="0.01" required placeholder="المبلغ" class="px-2 py-2 rounded-lg border border-slate-200" />
+              <input id="cmDate" type="date" value="${todayStr()}" required class="px-2 py-2 rounded-lg border border-slate-200" />
+            </div>
+            <input id="cmDesc" type="text" required placeholder="البيان (مثال: إيداع رأس مال / مسحوبات)" class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-[#1B365D] text-white font-bold text-sm">حفظ الحركة</button>
+          </form>
+          <div class="space-y-2">
+            ${state.cashMoves.slice().reverse().map(cm => `
+              <div class="bg-white rounded-xl p-3 shadow-sm border border-slate-100 text-xs space-y-2">
+                <div class="flex justify-between items-center">
+                  <div>
+                    <div class="font-bold text-[#1B365D]">${esc(cm.desc)}</div>
+                    <div class="text-slate-500">${esc(cm.id)} • ${esc(cm.date)} • ${esc(cm.type)}</div>
+                  </div>
+                  <span class="font-extrabold ${cm.type === 'إيداع / وارد' ? 'text-emerald-600' : 'text-rose-600'}">${cm.type === 'إيداع / وارد' ? '+' : '-'}${fmt(cm.amount)}</span>
+                </div>
+                <div class="flex gap-2 pt-1.5 border-t border-slate-100">
+                  <button type="button" onclick="openEditCashMoveModal('${esc(cm.id)}')" class="flex-1 py-1 rounded-lg bg-amber-50 text-amber-700 font-bold flex items-center justify-center gap-1">
+                    <i data-lucide="pencil" class="w-3 h-3"></i> تعديل
+                  </button>
+                  <button type="button" onclick="confirmDeleteCashMove('${esc(cm.id)}')" class="px-3 py-1 rounded-lg bg-rose-50 text-rose-600 font-bold flex items-center justify-center">
+                    <i data-lucide="trash-2" class="w-3 h-3"></i>
+                  </button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else {
+        html += `
+          <form id="expenseForm" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2.5 text-xs">
+            <div class="flex justify-between items-center">
+              <h3 class="text-sm font-bold text-[#1B365D]">تسجيل مصروف جديد</h3>
+              <button type="button" onclick="openExpenseCategoriesModal()" class="text-[11px] font-bold text-[#1B365D] bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-lg flex items-center gap-1">
+                <i data-lucide="tags" class="w-3.5 h-3.5"></i> إدارة التصنيفات
+              </button>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <select id="expCat" class="px-3 py-2 rounded-lg border border-slate-200 bg-white">
+                ${(state.expenseCategories || DEFAULT_EXPENSE_CATEGORIES).map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}
+              </select>
+              <select id="expMethod" class="px-3 py-2 rounded-lg border border-slate-200 bg-white">
+                <option value="كاش (نقدي الخزنة)">كاش (نقدي الخزنة)</option>
+                <option value="آجل">آجل</option>
+                <option value="تحويل بنكي">تحويل بنكي</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <input id="expDesc" type="text" required placeholder="وصف المصروف" class="col-span-2 px-3 py-2 rounded-lg border border-slate-200" />
+              <input id="expAmount" type="number" step="0.01" min="0.01" required placeholder="المبلغ" class="px-2 py-2 rounded-lg border border-slate-200" />
+            </div>
+            <div>
+              <input id="expDate" type="date" value="${todayStr()}" required class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-rose-600 text-white font-bold text-sm">خصم المصروف</button>
+          </form>
+          <div class="space-y-2">
+            ${state.expenses.slice().reverse().map(ex => `
+              <div class="bg-white rounded-xl p-3 shadow-sm border border-slate-100 text-xs space-y-2">
+                <div class="flex justify-between items-center">
+                  <div>
+                    <div class="font-bold text-[#1B365D]">${esc(ex.category)} — ${esc(ex.desc)}</div>
+                    <div class="text-slate-500">${esc(ex.date)} • ${esc(ex.method)}</div>
+                  </div>
+                  <span class="font-extrabold text-rose-600">-${fmt(ex.amount)} ج.م</span>
+                </div>
+                <div class="flex gap-2 pt-1.5 border-t border-slate-100">
+                  <button type="button" onclick="openEditExpenseModal('${esc(ex.id)}')" class="flex-1 py-1 rounded-lg bg-amber-50 text-amber-700 font-bold flex items-center justify-center gap-1">
+                    <i data-lucide="pencil" class="w-3 h-3"></i> تعديل
+                  </button>
+                  <button type="button" onclick="confirmDeleteExpense('${esc(ex.id)}')" class="px-3 py-1 rounded-lg bg-rose-50 text-rose-600 font-bold flex items-center justify-center">
+                    <i data-lucide="trash-2" class="w-3 h-3"></i>
+                  </button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      main.innerHTML = html;
+      const cmf = document.getElementById('cashMoveForm');
+      if (cmf) cmf.addEventListener('submit', submitCashMove);
+      const exf = document.getElementById('expenseForm');
+      if (exf) exf.addEventListener('submit', submitExpense);
+    }
+
+    // ── Actions & Handlers ──
+    window.goTab = (tab, sub) => {
+      activeTab = tab;
+      if (sub) subTabs[tab] = sub;
+      render();
+    };
+    window.setSubTab = (group, sub) => {
+      subTabs[group] = sub;
+      render();
+    };
+
+    window.syncDraftSaleMeta = () => {
+      const invEl = document.getElementById('sInvNo');
+      const dateEl = document.getElementById('sDate');
+      const custEl = document.getElementById('sCust');
+      if (editingSaleMeta) {
+        if (invEl) editingSaleMeta.invNo = invEl.value;
+        if (dateEl) editingSaleMeta.date = dateEl.value;
+        if (custEl) editingSaleMeta.customerId = custEl.value;
+      } else {
+        if (invEl) draftSaleMeta.invNo = invEl.value;
+        if (dateEl) draftSaleMeta.date = dateEl.value;
+        if (custEl) draftSaleMeta.customerId = custEl.value;
+      }
+    };
+
+    window.syncDraftBuyMeta = () => {
+      const invEl = document.getElementById('bInvNo');
+      const dateEl = document.getElementById('bDate');
+      const suppEl = document.getElementById('bSupp');
+      if (editingBuyMeta) {
+        if (invEl) editingBuyMeta.invNo = invEl.value;
+        if (dateEl) editingBuyMeta.date = dateEl.value;
+        if (suppEl) editingBuyMeta.supplierId = suppEl.value;
+      } else {
+        if (invEl) draftBuyMeta.invNo = invEl.value;
+        if (dateEl) draftBuyMeta.date = dateEl.value;
+        if (suppEl) draftBuyMeta.supplierId = suppEl.value;
+      }
+    };
+
+    window.addSaleLine = () => { syncDraftSaleMeta(); draftSaleLines.push({ itemId: '', qty: 1, unitPrice: 0 }); render(); };
+    window.removeSaleLine = (i) => { syncDraftSaleMeta(); if (draftSaleLines.length > 1) { draftSaleLines.splice(i, 1); render(); } };
+    window.updateSaleLine = (i, k, v) => {
+      syncDraftSaleMeta();
+      if (k === 'itemId') {
+        const it = state.items.find(x => x.id === v);
+        draftSaleLines[i].itemId = v;
+        draftSaleLines[i].unitPrice = it ? Number(it.sellPrice) : 0;
+      } else {
+        draftSaleLines[i][k] = Number(v);
+      }
+      render();
+    };
+
+    window.addBuyLine = () => { syncDraftBuyMeta(); draftBuyLines.push({ itemId: '', qty: 1, unitCost: 0 }); render(); };
+    window.removeBuyLine = (i) => { syncDraftBuyMeta(); if (draftBuyLines.length > 1) { draftBuyLines.splice(i, 1); render(); } };
+    window.updateBuyLine = (i, k, v) => {
+      syncDraftBuyMeta();
+      if (k === 'itemId') {
+        const it = state.items.find(x => x.id === v);
+        draftBuyLines[i].itemId = v;
+        draftBuyLines[i].unitCost = it ? Number(it.buyPrice) : 0;
+      } else {
+        draftBuyLines[i][k] = Number(v);
+      }
+      render();
+    };
+
+
+    window.onSalePayTypeChange = (val, total) => {
+      draftSalePayType = val;
+      const inp = document.getElementById('sPaid');
+      if (inp) inp.value = val === 'آجل' ? 0 : total;
+    };
+    window.onBuyPayTypeChange = (val, total) => {
+      draftBuyPayType = val;
+      const inp = document.getElementById('bPaid');
+      if (inp) inp.value = val === 'آجل' ? 0 : total;
+    };
+
+    window.editSaleInvoice = (invId) => {
+      const lines = state.sales.filter(s => s.id === invId);
+      if (!lines.length) return;
+      editingSaleId = invId;
+      const tot = lines.reduce((s, x) => s + Number(x.qty) * Number(x.unitPrice), 0);
+      const paid = lines.reduce((s, x) => s + Number(x.collected || 0), 0);
+      draftSalePayType = paid >= tot ? 'كاش' : 'آجل';
+      editingSaleMeta = {
+        invNo: invId,
+        date: lines[0].date,
+        customerId: lines[0].customerId,
+        paidTotal: paid
+      };
+      draftSaleLines = lines.map(l => ({ itemId: l.itemId, qty: Number(l.qty), unitPrice: Number(l.unitPrice) }));
+      goTab('invoices', 'saleForm');
+    };
+
+    window.cancelEditSale = () => {
+      editingSaleId = null;
+      editingSaleMeta = null;
+      draftSaleLines = [{ itemId: '', qty: 1, unitPrice: 0 }];
+      goTab('invoices', 'salesLog');
+    };
+
+    window.editBuyInvoice = (invId) => {
+      const lines = state.purchases.filter(p => p.id === invId);
+      if (!lines.length) return;
+      editingBuyId = invId;
+      const tot = lines.reduce((s, x) => s + Number(x.qty) * Number(x.unitCost), 0);
+      const paid = lines.reduce((s, x) => s + Number(x.paid || 0), 0);
+      draftBuyPayType = paid >= tot ? 'كاش' : 'آجل';
+      editingBuyMeta = {
+        invNo: invId,
+        date: lines[0].date,
+        supplierId: lines[0].supplierId,
+        paidTotal: paid
+      };
+      draftBuyLines = lines.map(l => ({ itemId: l.itemId, qty: Number(l.qty), unitCost: Number(l.unitCost) }));
+      goTab('invoices', 'buyForm');
+    };
+
+    window.cancelEditBuy = () => {
+      editingBuyId = null;
+      editingBuyMeta = null;
+      draftBuyLines = [{ itemId: '', qty: 1, unitCost: 0 }];
+      goTab('invoices', 'buyLog');
+    };
+
+    window.confirmDeleteInvoice = (type, invId) => {
+      openModal(`
+        <h3 class="text-base font-bold text-rose-600 mb-2">حذف الفاتورة (${esc(invId)})؟</h3>
+        <p class="text-xs text-slate-600 mb-4">سيتم حذف الفاتورة وعكس تأثيرها تلقائياً على المخزن والخزنة وحسابات العملاء/الموردين.</p>
+        <div class="flex gap-2 text-xs">
+          <button id="confirmDelInvBtn" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-white font-bold">نعم، حذف</button>
+          <button onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 font-bold">إلغاء</button>
+        </div>
+      `);
+      document.getElementById('confirmDelInvBtn').addEventListener('click', () => {
+        if (type === 'sale') state.sales = state.sales.filter(s => s.id !== invId);
+        else state.purchases = state.purchases.filter(p => p.id !== invId);
+        saveState();
+        closeModal();
+        showToast('تم حذف الفاتورة وتحديث الأرصدة');
+        render();
+      });
+    };
+
+    function submitSaleInvoice(e) {
+      e.preventDefault();
+      const valid = draftSaleLines.filter(l => l.itemId && l.qty > 0);
+      if (!valid.length) return showToast('اختر صنفاً واحداً على الأقل');
+      const invNo = document.getElementById('sInvNo').value.trim();
+      const date = document.getElementById('sDate').value;
+      const customerId = document.getElementById('sCust').value;
+      const paidTotal = Number(document.getElementById('sPaid').value || 0);
+      const updateDefault = document.getElementById('sUpdateDefaultPrice').checked;
+      const grandTotal = valid.reduce((s, l) => s + Number(l.unitPrice || 0) * Number(l.qty), 0);
+
+      const duplicateSale = state.sales.some(s => s.id === invNo && s.id !== editingSaleId);
+      if (duplicateSale) return showToast('رقم الفاتورة مسجل بالفعل، اختر رقماً آخر');
+
+      if (editingSaleId) {
+        state.sales = state.sales.filter(s => s.id !== editingSaleId);
+      }
+
+      valid.forEach(l => {
+        const it = state.items.find(x => x.id === l.itemId);
+        if (!it) return;
+        if (updateDefault) it.sellPrice = Number(l.unitPrice);
+        const lineTot = Number(l.unitPrice) * Number(l.qty);
+        const linePaid = grandTotal > 0 ? Math.round((lineTot / grandTotal) * paidTotal * 100) / 100 : 0;
+        state.sales.push({
+          id: invNo, date, itemId: it.id, qty: Number(l.qty),
+          unitPrice: Number(l.unitPrice), unitCost: Number(it.buyPrice),
+          customerId, collected: linePaid, notes: editingSaleId ? 'فاتورة معدلة' : 'ترحيل آلي'
+        });
+      });
+
+      const wasEdit = Boolean(editingSaleId);
+      editingSaleId = null;
+      editingSaleMeta = null;
+      draftSaleLines = [{ itemId: '', qty: 1, unitPrice: 0 }];
+      draftSalePayType = 'كاش';
+      draftSaleMeta = {};
+      saveState();
+      showToast(wasEdit ? 'تم حفظ تعديلات فاتورة البيع' : 'تم ترحيل فاتورة البيع وتحديث المخزن والخزنة');
+      goTab('invoices', 'salesLog');
+    }
+
+    function submitBuyInvoice(e) {
+      e.preventDefault();
+      const valid = draftBuyLines.filter(l => l.itemId && l.qty > 0);
+      if (!valid.length) return showToast('اختر صنفاً واحداً على الأقل');
+      const invNo = document.getElementById('bInvNo').value.trim();
+      const date = document.getElementById('bDate').value;
+      const supplierId = document.getElementById('bSupp').value;
+      const paidTotal = Number(document.getElementById('bPaid').value || 0);
+      const updateDefault = document.getElementById('bUpdateDefaultPrice').checked;
+      const grandTotal = valid.reduce((s, l) => s + Number(l.unitCost || 0) * Number(l.qty), 0);
+
+      const duplicateBuy = state.purchases.some(p => p.id === invNo && p.id !== editingBuyId);
+      if (duplicateBuy) return showToast('رقم الفاتورة مسجل بالفعل، اختر رقماً آخر');
+
+      if (editingBuyId) {
+        state.purchases = state.purchases.filter(p => p.id !== editingBuyId);
+      }
+
+      valid.forEach(l => {
+        const it = state.items.find(x => x.id === l.itemId);
+        if (updateDefault && it) it.buyPrice = Number(l.unitCost);
+        const lineTot = Number(l.unitCost) * Number(l.qty);
+        const linePaid = grandTotal > 0 ? Math.round((lineTot / grandTotal) * paidTotal * 100) / 100 : 0;
+        state.purchases.push({
+          id: invNo, date, itemId: l.itemId, qty: Number(l.qty),
+          unitCost: Number(l.unitCost), supplierId, paid: linePaid, notes: editingBuyId ? 'فاتورة معدلة' : 'ترحيل آلي'
+        });
+      });
+
+      const wasEdit = Boolean(editingBuyId);
+      editingBuyId = null;
+      editingBuyMeta = null;
+      draftBuyLines = [{ itemId: '', qty: 1, unitCost: 0 }];
+      draftBuyPayType = 'كاش';
+      draftBuyMeta = {};
+      saveState();
+      showToast(wasEdit ? 'تم حفظ تعديلات فاتورة الشراء' : 'تم ترحيل فاتورة الشراء وتحديث المخزن والخزنة');
+      goTab('invoices', 'buyLog');
+    }
+
+    // ── Print / PDF Invoice ──
+    function buildInvoiceHtml(type, invId) {
+      const rows = (type === 'sale' ? state.sales : state.purchases).filter(r => r.id === invId);
+      if (!rows.length) return '';
+      const c = state.company || {};
+      const date = rows[0].date;
+      const party = type === 'sale'
+        ? state.customers.find(x => x.id === rows[0].customerId)
+        : state.suppliers.find(x => x.id === rows[0].supplierId);
+      const partyLabel = type === 'sale' ? 'العميل' : 'المورد';
+      const title = type === 'sale' ? 'فاتورة مبيعات' : 'فاتورة مشتريات';
+
+      let grandTotal = 0;
+      let paidTotal = 0;
+      const trs = rows.map((r, i) => {
+        const it = state.items.find(x => x.id === r.itemId);
+        const unitP = type === 'sale' ? Number(r.unitPrice) : Number(r.unitCost);
+        const lineTot = unitP * Number(r.qty);
+        grandTotal += lineTot;
+        paidTotal += Number(type === 'sale' ? r.collected : r.paid) || 0;
+        return `
+          <tr class="border-b border-slate-200">
+            <td class="py-2 px-2 text-center">${i + 1}</td>
+            <td class="py-2 px-2 font-semibold">${esc(it ? it.name : r.itemId)}</td>
+            <td class="py-2 px-2 text-center">${r.qty}</td>
+            <td class="py-2 px-2 text-center">${fmt(unitP)}</td>
+            <td class="py-2 px-2 text-left font-bold">${fmt(lineTot)}</td>
+          </tr>
+        `;
+      }).join('');
+      const remaining = grandTotal - paidTotal;
+      const companyContact = [c.phone, c.address].filter(Boolean).map(esc).join(' • ');
+
+      return `
+        <div class="border border-slate-300 rounded-xl p-4 space-y-4 text-xs bg-white text-slate-900">
+          <div class="flex justify-between items-start border-b-2 border-[#1B365D] pb-3 gap-3">
+            <div class="flex items-center gap-2.5">
+              ${c.logoDataUrl ? `<img src="${c.logoDataUrl}" alt="شعار الشركة" class="w-12 h-12 rounded-lg object-contain border border-slate-200 bg-white p-0.5 shrink-0" />` : ''}
+              <div>
+                <div class="text-base font-extrabold text-[#1B365D]">${esc(c.name || 'المحاسب المتكامل')}</div>
+                <div class="text-[11px] text-slate-500">${esc(c.subtitle || 'إدارة المخزن والمبيعات والخزنة')}</div>
+                ${companyContact ? `<div class="text-[10px] text-slate-500 mt-0.5">${companyContact}</div>` : ''}
+              </div>
+            </div>
+            <div class="text-left shrink-0">
+              <div class="text-sm font-extrabold text-[#1B365D]">${title}</div>
+              <div class="text-[11px] text-slate-600">رقم: <b>${esc(invId)}</b></div>
+              <div class="text-[11px] text-slate-600">التاريخ: <b>${esc(date)}</b></div>
+            </div>
+          </div>
+          <div class="bg-slate-50 rounded-lg p-2.5 flex flex-wrap justify-between gap-2 text-[11px]">
+            <div><span class="text-slate-500">اسم ${partyLabel}:</span> <b>${esc(party ? party.name : '-')}</b></div>
+            <div><span class="text-slate-500">الهاتف:</span> <b>${esc(party ? (party.phone || '-') : '-')}</b></div>
+            ${party && party.address ? `<div class="w-full text-[10px] text-slate-500">العنوان: <b class="text-slate-700">${esc(party.address)}</b></div>` : ''}
+          </div>
+          <table class="w-full border-collapse text-[11px]">
+            <thead>
+              <tr class="bg-[#1B365D] text-white">
+                <th class="py-2 px-2 text-center">#</th>
+                <th class="py-2 px-2 text-right">الصنف</th>
+                <th class="py-2 px-2 text-center">الكمية</th>
+                <th class="py-2 px-2 text-center">السعر</th>
+                <th class="py-2 px-2 text-left">الإجمالي</th>
+              </tr>
+            </thead>
+            <tbody>${trs}</tbody>
+          </table>
+          <div class="border-t border-slate-200 pt-2.5 space-y-1 text-xs">
+            <div class="flex justify-between"><span class="text-slate-600">طريقة الدفع</span><b class="${remaining <= 0 ? 'text-emerald-700' : 'text-amber-700'}">${remaining <= 0 ? 'كاش' : 'آجل'}</b></div>
+            <div class="flex justify-between"><span class="text-slate-600">إجمالي الفاتورة</span><b class="text-[#1B365D] text-sm">${fmt(grandTotal)} ج.م</b></div>
+            <div class="flex justify-between"><span class="text-slate-600">${type === 'sale' ? 'المبلغ المحصل' : 'المبلغ المدفوع'}</span><b class="text-emerald-700">${fmt(paidTotal)} ج.م</b></div>
+            <div class="flex justify-between"><span class="text-slate-600">المتبقي</span><b class="${remaining > 0 ? 'text-rose-600' : 'text-slate-700'}">${fmt(remaining)} ج.م</b></div>
+          </div>
+          <div class="text-center text-[10px] text-slate-400 pt-2 border-t border-slate-100">تاريخ الطباعة: ${todayStr()}</div>
+        </div>
+      `;
+    }
+
+    window.openPrintPreview = (type, invId) => {
+      const invHtml = buildInvoiceHtml(type, invId);
+      if (!invHtml) return;
+      document.getElementById('printArea').innerHTML = invHtml;
+      openModal(`
+        <div class="space-y-3">
+          <div class="flex justify-between items-center">
+            <h3 class="text-sm font-bold text-[#1B365D]">معاينة الطباعة / حفظ PDF</h3>
+            <button type="button" onclick="closeModal()" class="text-xs text-slate-500 font-bold">إغلاق</button>
+          </div>
+          ${invHtml}
+          <button type="button" onclick="window.print()" class="w-full py-2.5 rounded-xl bg-[#1B365D] text-white font-bold text-xs flex items-center justify-center gap-2">
+            <i data-lucide="printer" class="w-4 h-4"></i> طباعة أو حفظ كملف PDF
+          </button>
+          <p class="text-[11px] text-slate-500 text-center">في نافذة الطباعة على أندرويد اختر «حفظ بتنسيق PDF» لتحميل الفاتورة.</p>
+        </div>
+      `);
+    };
+
+    function submitStocktake(e) {
+      e.preventDefault();
+      const itemId = document.getElementById('stkItem').value;
+      const actualQty = Number(document.getElementById('stkActual').value);
+      const date = document.getElementById('stkDate').value;
+      const it = state.items.find(x => x.id === itemId);
+      const bookQty = getItemStock(itemId).current;
+      state.stocktakes.push({
+        id: `STK-${1001 + state.stocktakes.length}`, date, itemId, bookQty, actualQty, unitCost: it ? it.buyPrice : 0, notes: 'جرد يدوي'
+      });
+      saveState();
+      showToast('تم تسجيل نتيجة الجرد');
+      render();
+    }
+
+    function submitCashMove(e) {
+      e.preventDefault();
+      state.cashMoves.push({
+        id: getNextInvoiceNo('TR', state.cashMoves),
+        date: document.getElementById('cmDate')?.value || todayStr(),
+        type: document.getElementById('cmType').value,
+        desc: document.getElementById('cmDesc').value.trim(),
+        amount: Number(document.getElementById('cmAmount').value)
+      });
+      saveState();
+      showToast('تم تسجيل حركة الخزنة');
+      render();
+    }
+
+    function submitExpense(e) {
+      e.preventDefault();
+      state.expenses.push({
+        id: getNextInvoiceNo('EXP', state.expenses),
+        date: document.getElementById('expDate')?.value || todayStr(),
+        category: document.getElementById('expCat').value,
+        desc: document.getElementById('expDesc').value.trim(),
+        amount: Number(document.getElementById('expAmount').value),
+        method: document.getElementById('expMethod').value,
+        notes: ''
+      });
+      saveState();
+      showToast('تم تسجيل المصروف وتحديث الأرباح والخزنة');
+      render();
+    }
+
+    // ── Company Profile Modal (Name & Logo) ──
+    window.openCompanyModal = () => {
+      const c = state.company || {};
+      let pendingLogo = c.logoDataUrl || '';
+      openModal(`
+        <h3 class="text-base font-bold text-[#1B365D] mb-3">بيانات وشعار الشركة</h3>
+        <form id="companyForm" class="space-y-3 text-xs">
+          <div class="flex items-center gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <div id="logoPreviewBox" class="w-14 h-14 rounded-xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden shrink-0">
+              ${pendingLogo ? `<img src="${pendingLogo}" alt="شعار" class="w-full h-full object-contain" />` : `<i data-lucide="image" class="w-6 h-6 text-slate-400"></i>`}
+            </div>
+            <div class="flex-1 space-y-1.5">
+              <label class="block font-bold text-slate-700">شعار الشركة (Logo)</label>
+              <input id="compLogoInput" type="file" accept="image/*" class="w-full text-[11px] file:ml-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-[#1B365D] file:text-white file:font-bold" />
+              ${pendingLogo ? `<button type="button" id="btnRemoveLogo" class="text-[11px] text-rose-600 font-bold underline">إزالة الشعار الحالي</button>` : ''}
+            </div>
+          </div>
+          <div>
+            <label class="block text-slate-500 mb-1 font-semibold">اسم الشركة / النشاط</label>
+            <input id="compName" required value="${esc(c.name || '')}" placeholder="مثال: شركة الأمل للتجارة" class="w-full px-3 py-2 rounded-lg border border-slate-200 font-bold" />
+          </div>
+          <div>
+            <label class="block text-slate-500 mb-1 font-semibold">الوصف المختصر</label>
+            <input id="compSub" value="${esc(c.subtitle || '')}" placeholder="مثال: تجارة الإلكترونيات والمستلزمات" class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-slate-500 mb-1 font-semibold">هاتف الشركة (للفواتير)</label>
+              <input id="compPhone" value="${esc(c.phone || '')}" placeholder="010-xxxx-xxxx" class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+            </div>
+            <div>
+              <label class="block text-slate-500 mb-1 font-semibold">العنوان (للفواتير)</label>
+              <input id="compAddr" value="${esc(c.address || '')}" placeholder="القاهرة - مدينة بدر" class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+            </div>
+          </div>
+          <div class="flex gap-2 pt-1">
+            <button type="submit" class="flex-1 py-2.5 rounded-xl bg-[#1B365D] text-white font-bold">حفظ البيانات</button>
+            <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 font-bold">إلغاء</button>
+          </div>
+        </form>
+      `);
+
+      const remBtn = document.getElementById('btnRemoveLogo');
+      if (remBtn) {
+        remBtn.addEventListener('click', () => {
+          pendingLogo = '';
+          document.getElementById('logoPreviewBox').innerHTML = `<i data-lucide="image" class="w-6 h-6 text-slate-400"></i>`;
+          if (window.lucide) lucide.createIcons();
+        });
+      }
+
+      document.getElementById('compLogoInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 240;
+            let w = img.width, h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+              else { w = Math.round((w * maxDim) / h); h = maxDim; }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            pendingLogo = canvas.toDataURL('image/png');
+            document.getElementById('logoPreviewBox').innerHTML = `<img src="${pendingLogo}" alt="شعار" class="w-full h-full object-contain" />`;
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+
+      document.getElementById('companyForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.company = {
+          name: document.getElementById('compName').value.trim() || 'المحاسب المتكامل',
+          subtitle: document.getElementById('compSub').value.trim(),
+          phone: document.getElementById('compPhone').value.trim(),
+          address: document.getElementById('compAddr').value.trim(),
+          logoDataUrl: pendingLogo
+        };
+        saveState();
+        closeModal();
+        showToast('تم حفظ اسم وشعار الشركة');
+        render();
+      });
+    };
+
+    document.getElementById('btnCompanyProfile').addEventListener('click', openCompanyModal);
+
+    // ── Modals (Items, Parties, Cash Opening, Backup) ──
+    window.openAddItemModal = () => {
+      openModal(`
+        <h3 class="text-base font-bold text-[#1B365D] mb-3">إضافة صنف جديد</h3>
+        <form id="addItemForm" class="space-y-2.5 text-xs">
+          <div class="grid grid-cols-2 gap-2">
+            <input id="niCode" required value="${getNextInvoiceNo('ITM', state.items, 0, 3)}" placeholder="الكود" class="px-3 py-2 rounded-lg border border-slate-200" />
+            <input id="niName" required placeholder="اسم الصنف" class="px-3 py-2 rounded-lg border border-slate-200" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="niCat" value="عام" placeholder="التصنيف" class="px-3 py-2 rounded-lg border border-slate-200" />
+            <input id="niUnit" value="قطعة" placeholder="الوحدة" class="px-3 py-2 rounded-lg border border-slate-200" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="niBuy" type="number" step="0.01" required placeholder="سعر الشراء" class="px-3 py-2 rounded-lg border border-slate-200" />
+            <input id="niSell" type="number" step="0.01" required placeholder="سعر البيع" class="px-3 py-2 rounded-lg border border-slate-200" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="niOpen" type="number" value="0" placeholder="رصيد أول المدة" class="px-3 py-2 rounded-lg border border-slate-200" />
+            <input id="niReord" type="number" value="5" placeholder="حد إعادة الطلب" class="px-3 py-2 rounded-lg border border-slate-200" />
+          </div>
+          <div class="flex gap-2 pt-2">
+            <button type="submit" class="flex-1 py-2.5 rounded-xl bg-[#1B365D] text-white font-bold">حفظ الصنف</button>
+            <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 font-bold">إلغاء</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('addItemForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.items.push({
+          id: document.getElementById('niCode').value.trim(),
+          name: document.getElementById('niName').value.trim(),
+          category: document.getElementById('niCat').value.trim(),
+          unit: document.getElementById('niUnit').value.trim(),
+          buyPrice: Number(document.getElementById('niBuy').value),
+          sellPrice: Number(document.getElementById('niSell').value),
+          openingStock: Number(document.getElementById('niOpen').value),
+          reorderLevel: Number(document.getElementById('niReord').value),
+        });
+        saveState();
+        closeModal();
+        showToast('تمت إضافة الصنف');
+        render();
+      });
+    };
+
+    window.openEditItemModal = (itemId) => {
+      const it = state.items.find(x => x.id === itemId);
+      if (!it) return;
+      openModal(`
+        <h3 class="text-base font-bold text-[#1B365D] mb-3">تعديل الصنف والأسعار (${esc(it.id)})</h3>
+        <form id="editItemForm" class="space-y-2.5 text-xs">
+          <div>
+            <label class="block text-slate-500 mb-1 font-semibold">اسم الصنف</label>
+            <input id="eiName" required value="${esc(it.name)}" class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-slate-500 mb-1 font-semibold">التصنيف</label>
+              <input id="eiCat" value="${esc(it.category)}" class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+            </div>
+            <div>
+              <label class="block text-slate-500 mb-1 font-semibold">الوحدة</label>
+              <input id="eiUnit" value="${esc(it.unit)}" class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-slate-500 mb-1 font-semibold">سعر الشراء (ج.م)</label>
+              <input id="eiBuy" type="number" step="0.01" required value="${it.buyPrice}" class="w-full px-3 py-2 rounded-lg border border-slate-200 font-bold" />
+            </div>
+            <div>
+              <label class="block text-slate-500 mb-1 font-semibold">سعر البيع (ج.م)</label>
+              <input id="eiSell" type="number" step="0.01" required value="${it.sellPrice}" class="w-full px-3 py-2 rounded-lg border border-slate-200 font-bold text-emerald-700" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-slate-500 mb-1 font-semibold">رصيد أول المدة</label>
+              <input id="eiOpen" type="number" value="${it.openingStock}" class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+            </div>
+            <div>
+              <label class="block text-slate-500 mb-1 font-semibold">حد إعادة الطلب</label>
+              <input id="eiReord" type="number" value="${it.reorderLevel}" class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+            </div>
+          </div>
+          <div class="flex gap-2 pt-2">
+            <button type="submit" class="flex-1 py-2.5 rounded-xl bg-[#1B365D] text-white font-bold">حفظ التعديلات</button>
+            <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 font-bold">إلغاء</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('editItemForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        it.name = document.getElementById('eiName').value.trim();
+        it.category = document.getElementById('eiCat').value.trim();
+        it.unit = document.getElementById('eiUnit').value.trim();
+        it.buyPrice = Number(document.getElementById('eiBuy').value);
+        it.sellPrice = Number(document.getElementById('eiSell').value);
+        it.openingStock = Number(document.getElementById('eiOpen').value);
+        it.reorderLevel = Number(document.getElementById('eiReord').value);
+        saveState();
+        closeModal();
+        showToast('تم تحديث بيانات وأسعار الصنف');
+        render();
+      });
+    };
+
+
+
+    function buildPartyStatementHtml(isCustomer, partyId, mode) {
+      const party = (isCustomer ? state.customers : state.suppliers).find(x => x.id === partyId);
+      if (!party) return '';
+      const c = state.company || {};
+      const rows = (isCustomer ? state.sales : state.purchases).filter(r => (isCustomer ? r.customerId : r.supplierId) === partyId);
+      const invoices = groupInvoices(rows, isCustomer ? 'sale' : 'buy').slice().reverse().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      const opening = Number(party.openingBalance || 0);
+      const totalInvoices = invoices.reduce((s, inv) => s + inv.total, 0);
+      const totalPaid = invoices.reduce((s, inv) => s + inv.paid, 0);
+      const finalBalance = opening + totalInvoices - totalPaid;
+
+      let running = opening;
+      let tableHead = '';
+      let tableRows = '';
+
+      if (mode === 'summary') {
+        tableHead = `
+          <tr class="bg-[#1B365D] text-white">
+            <th class="py-1.5 px-2 text-right">التاريخ</th>
+            <th class="py-1.5 px-2 text-right">رقم الفاتورة</th>
+            <th class="py-1.5 px-2 text-center">الإجمالي</th>
+            <th class="py-1.5 px-2 text-center">${isCustomer ? 'المحصل' : 'المدفوع'}</th>
+            <th class="py-1.5 px-2 text-left">الرصيد</th>
+          </tr>
+        `;
+        tableRows = `
+          <tr class="border-b border-slate-200 bg-slate-50">
+            <td class="py-1.5 px-2">-</td>
+            <td class="py-1.5 px-2 font-bold">رصيد أول المدة</td>
+            <td class="py-1.5 px-2 text-center">-</td>
+            <td class="py-1.5 px-2 text-center">-</td>
+            <td class="py-1.5 px-2 text-left font-bold">${fmt(running)}</td>
+          </tr>
+        ` + invoices.map(inv => {
+          running += (inv.total - inv.paid);
+          return `
+            <tr class="border-b border-slate-200">
+              <td class="py-1.5 px-2">${esc(inv.date)}</td>
+              <td class="py-1.5 px-2 font-bold text-[#1B365D]">${esc(inv.id)}</td>
+              <td class="py-1.5 px-2 text-center">${fmt(inv.total)}</td>
+              <td class="py-1.5 px-2 text-center text-emerald-700">${fmt(inv.paid)}</td>
+              <td class="py-1.5 px-2 text-left font-bold">${fmt(running)}</td>
+            </tr>
+          `;
+        }).join('');
+      } else {
+        tableHead = `
+          <tr class="bg-[#1B365D] text-white">
+            <th class="py-1.5 px-1.5 text-right">التاريخ / الفاتورة</th>
+            <th class="py-1.5 px-1.5 text-right">الصنف</th>
+            <th class="py-1.5 px-1.5 text-center">الكمية × السعر</th>
+            <th class="py-1.5 px-1.5 text-center">الإجمالي</th>
+            <th class="py-1.5 px-1.5 text-left">الرصيد</th>
+          </tr>
+        `;
+        tableRows = `
+          <tr class="border-b border-slate-200 bg-slate-50">
+            <td class="py-1.5 px-1.5" colspan="4"><b>رصيد أول المدة</b></td>
+            <td class="py-1.5 px-1.5 text-left font-bold">${fmt(running)}</td>
+          </tr>
+        ` + invoices.map(inv => {
+          const lineRows = inv.lines.map(l => {
+            const it = state.items.find(x => x.id === l.itemId);
+            const unitP = isCustomer ? Number(l.unitPrice) : Number(l.unitCost);
+            const lineTot = unitP * Number(l.qty);
+            running += lineTot;
+            return `
+              <tr class="border-b border-slate-100">
+                <td class="py-1.5 px-1.5 text-slate-500">${esc(inv.date)} • <b class="text-[#1B365D]">${esc(inv.id)}</b></td>
+                <td class="py-1.5 px-1.5 font-semibold">${esc(it ? it.name : l.itemId)}</td>
+                <td class="py-1.5 px-1.5 text-center">${l.qty} × ${fmt(unitP)}</td>
+                <td class="py-1.5 px-1.5 text-center">${fmt(lineTot)}</td>
+                <td class="py-1.5 px-1.5 text-left font-bold">${fmt(running)}</td>
+              </tr>
+            `;
+          }).join('');
+          let payRow = '';
+          if (inv.paid > 0) {
+            running -= inv.paid;
+            payRow = `
+              <tr class="border-b border-slate-200 bg-emerald-50/60">
+                <td class="py-1 px-1.5 text-emerald-700" colspan="3">${isCustomer ? 'تحصيل دفعة' : 'سداد دفعة'} — فاتورة ${esc(inv.id)}</td>
+                <td class="py-1 px-1.5 text-center text-emerald-700 font-bold">-${fmt(inv.paid)}</td>
+                <td class="py-1 px-1.5 text-left font-bold">${fmt(running)}</td>
+              </tr>
+            `;
+          }
+          return lineRows + payRow;
+        }).join('');
+      }
+
+      const companyContact = [c.phone, c.address].filter(Boolean).map(esc).join(' • ');
+      return `
+        <div class="border border-slate-300 rounded-xl p-3.5 space-y-3 text-xs bg-white text-slate-900">
+          <div class="flex justify-between items-start border-b-2 border-[#1B365D] pb-2.5 gap-2">
+            <div class="flex items-center gap-2">
+              ${c.logoDataUrl ? `<img src="${c.logoDataUrl}" alt="شعار الشركة" class="w-10 h-10 rounded-lg object-contain border border-slate-200 bg-white p-0.5 shrink-0" />` : ''}
+              <div>
+                <div class="text-sm font-extrabold text-[#1B365D]">${esc(c.name || 'المحاسب المتكامل')}</div>
+                ${companyContact ? `<div class="text-[10px] text-slate-500">${companyContact}</div>` : ''}
+              </div>
+            </div>
+            <div class="text-left shrink-0">
+              <div class="text-xs font-extrabold text-[#1B365D]">كشف حساب ${isCustomer ? 'عميل' : 'مورد'} (${mode === 'summary' ? 'مختصر' : 'تفصيلي'})</div>
+              <div class="text-[10px] text-slate-500">تاريخ الكشف: ${todayStr()}</div>
+            </div>
+          </div>
+          <div class="bg-slate-50 rounded-lg p-2.5 grid grid-cols-2 gap-1.5 text-[11px]">
+            <div><span class="text-slate-500">${isCustomer ? 'العميل:' : 'المورد:'}</span> <b>${esc(party.name)}</b></div>
+            <div><span class="text-slate-500">الهاتف:</span> <b>${esc(party.phone || '-')}</b></div>
+            <div><span class="text-slate-500">إجمالي الفواتير:</span> <b>${fmt(totalInvoices)} ج.م</b></div>
+            <div><span class="text-slate-500">${isCustomer ? 'إجمالي المحصل:' : 'إجمالي المدفوع:'}</span> <b class="text-emerald-700">${fmt(totalPaid)} ج.م</b></div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full border-collapse text-[10.5px]">
+              <thead>${tableHead}</thead>
+              <tbody>${tableRows}</tbody>
+            </table>
+          </div>
+          <div class="flex justify-between items-center bg-slate-100 rounded-lg px-3 py-2 font-extrabold text-xs">
+            <span>الرصيد النهائي المستحق ${isCustomer ? '(لنا عند العميل)' : '(علينا للمورد)'}</span>
+            <span class="${finalBalance > 0 ? 'text-rose-600' : 'text-emerald-700'}">${fmt(finalBalance)} ج.م</span>
+          </div>
+        </div>
+      `;
+    }
+
+    window.openPartyStatementModal = (isCustomer, partyId, mode = 'summary') => {
+      const stmtHtml = buildPartyStatementHtml(isCustomer, partyId, mode);
+      if (!stmtHtml) return;
+      document.getElementById('printArea').innerHTML = stmtHtml;
+      openModal(`
+        <div class="space-y-3">
+          <div class="flex justify-between items-center">
+            <h3 class="text-sm font-bold text-[#1B365D]">كشف حساب ${isCustomer ? 'العميل' : 'المورد'}</h3>
+            <button type="button" onclick="closeModal()" class="text-xs text-slate-500 font-bold">إغلاق</button>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl text-xs">
+            <button type="button" onclick="openPartyStatementModal(${isCustomer},'${esc(partyId)}','summary')" class="py-1.5 rounded-lg font-bold ${mode === 'summary' ? 'bg-white text-[#1B365D] shadow-sm' : 'text-slate-600'}">كشف مختصر</button>
+            <button type="button" onclick="openPartyStatementModal(${isCustomer},'${esc(partyId)}','detailed')" class="py-1.5 rounded-lg font-bold ${mode === 'detailed' ? 'bg-white text-[#1B365D] shadow-sm' : 'text-slate-600'}">كشف تفصيلي</button>
+          </div>
+          ${stmtHtml}
+          <button type="button" onclick="window.print()" class="w-full py-2.5 rounded-xl bg-[#1B365D] text-white font-bold text-xs flex items-center justify-center gap-2">
+            <i data-lucide="printer" class="w-4 h-4"></i> طباعة أو حفظ كملف PDF
+          </button>
+        </div>
+      `);
+    };
+
+    window.openEditPartyModal = (isCustomer, partyId) => {
+      const list = isCustomer ? state.customers : state.suppliers;
+      const p = list.find(x => x.id === partyId);
+      if (!p) return;
+      openModal(`
+        <h3 class="text-base font-bold text-[#1B365D] mb-3">${isCustomer ? 'تعديل بيانات العميل' : 'تعديل بيانات المورد'} (${esc(p.id)})</h3>
+        <form id="editPartyForm" class="space-y-2.5 text-xs">
+          <div>
+            <label class="block text-slate-500 mb-1 font-semibold">الاسم</label>
+            <input id="epName" required value="${esc(p.name)}" class="w-full px-3 py-2 rounded-lg border border-slate-200 font-bold" />
+          </div>
+          <div>
+            <label class="block text-slate-500 mb-1 font-semibold">رقم الهاتف</label>
+            <input id="epPhone" value="${esc(p.phone || '')}" class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+          </div>
+          <div>
+            <label class="block text-slate-500 mb-1 font-semibold">العنوان</label>
+            <input id="epAddr" value="${esc(p.address || '')}" class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+          </div>
+          <div>
+            <label class="block text-slate-500 mb-1 font-semibold">رصيد أول المدة (ج.م)</label>
+            <input id="epOpen" type="number" step="0.01" value="${p.openingBalance || 0}" class="w-full px-3 py-2 rounded-lg border border-slate-200 font-bold" />
+          </div>
+          <div class="flex gap-2 pt-2">
+            <button type="submit" class="flex-1 py-2.5 rounded-xl bg-[#1B365D] text-white font-bold">حفظ التعديلات</button>
+            <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 font-bold">إلغاء</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('editPartyForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        p.name = document.getElementById('epName').value.trim();
+        p.phone = document.getElementById('epPhone').value.trim();
+        p.address = document.getElementById('epAddr').value.trim();
+        p.openingBalance = Number(document.getElementById('epOpen').value || 0);
+        saveState();
+        closeModal();
+        showToast(isCustomer ? 'تم تحديث بيانات العميل' : 'تم تحديث بيانات المورد');
+        render();
+      });
+    };
+
+    window.confirmDeleteParty = (isCustomer, partyId) => {
+      const list = isCustomer ? state.customers : state.suppliers;
+      const p = list.find(x => x.id === partyId);
+      if (!p) return;
+      openModal(`
+        <h3 class="text-base font-bold text-rose-600 mb-2">حذف ${isCustomer ? 'العميل' : 'المورد'} (${esc(p.name)})؟</h3>
+        <p class="text-xs text-slate-600 mb-4">سيتم حذف السجل من قائمة ${isCustomer ? 'العملاء' : 'الموردين'}.</p>
+        <div class="flex gap-2 text-xs">
+          <button id="confirmDelPartyBtn" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-white font-bold">نعم، حذف</button>
+          <button onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 font-bold">إلغاء</button>
+        </div>
+      `);
+      document.getElementById('confirmDelPartyBtn').addEventListener('click', () => {
+        if (isCustomer) state.customers = state.customers.filter(x => x.id !== partyId);
+        else state.suppliers = state.suppliers.filter(x => x.id !== partyId);
+        saveState();
+        closeModal();
+        showToast(isCustomer ? 'تم حذف العميل' : 'تم حذف المورد');
+        render();
+      });
+    };
+
+    window.openAddPartyModal = (isCustomer) => {
+      const prefix = isCustomer ? 'CUS' : 'SUP';
+      const list = isCustomer ? state.customers : state.suppliers;
+      openModal(`
+        <h3 class="text-base font-bold text-[#1B365D] mb-3">${isCustomer ? 'إضافة عميل جديد' : 'إضافة مورد جديد'}</h3>
+        <form id="addPartyForm" class="space-y-2.5 text-xs">
+          <input id="npCode" required value="${getNextInvoiceNo(prefix, list, 0, 3)}" class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+          <input id="npName" required placeholder="الاسم" class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+          <input id="npPhone" placeholder="رقم الهاتف" class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+          <input id="npAddr" placeholder="العنوان" class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+          <input id="npOpen" type="number" step="0.01" value="0" placeholder="رصيد أول المدة" class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+          <div class="flex gap-2 pt-2">
+            <button type="submit" class="flex-1 py-2.5 rounded-xl bg-[#1B365D] text-white font-bold">حفظ</button>
+            <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 font-bold">إلغاء</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('addPartyForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        list.push({
+          id: document.getElementById('npCode').value.trim(),
+          name: document.getElementById('npName').value.trim(),
+          phone: document.getElementById('npPhone').value.trim(),
+          address: document.getElementById('npAddr').value.trim(),
+          openingBalance: Number(document.getElementById('npOpen').value || 0)
+        });
+        saveState();
+        closeModal();
+        showToast('تم الحفظ بنجاح');
+        render();
+      });
+    };
+
+
+    window.confirmDeleteItem = (itemId) => {
+      const it = state.items.find(x => x.id === itemId);
+      if (!it) return;
+      openModal(`
+        <h3 class="text-base font-bold text-rose-600 mb-2">حذف الصنف (${esc(it.name)})؟</h3>
+        <p class="text-xs text-slate-600 mb-4">سيتم حذف الصنف من سجل المخزن نهائياً.</p>
+        <div class="flex gap-2 text-xs">
+          <button id="confirmDelItemBtn" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-white font-bold">نعم، حذف</button>
+          <button onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 font-bold">إلغاء</button>
+        </div>
+      `);
+      document.getElementById('confirmDelItemBtn').addEventListener('click', () => {
+        state.items = state.items.filter(x => x.id !== itemId);
+        saveState();
+        closeModal();
+        showToast('تم حذف الصنف من المخزن');
+        render();
+      });
+    };
+
+    window.openEditStocktakeModal = (stkId) => {
+      const st = state.stocktakes.find(x => x.id === stkId);
+      if (!st) return;
+      const it = state.items.find(x => x.id === st.itemId);
+      openModal(`
+        <h3 class="text-base font-bold text-[#1B365D] mb-3">تعديل سجل الجرد (${esc(it ? it.name : st.itemId)})</h3>
+        <form id="editStkForm" class="space-y-3 text-xs">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-slate-500 mb-1 font-semibold">الكمية الدفترية</label>
+              <input id="esBook" type="number" min="0" required value="${st.bookQty}" class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+            </div>
+            <div>
+              <label class="block text-slate-500 mb-1 font-semibold">الكمية الفعلية</label>
+              <input id="esActual" type="number" min="0" required value="${st.actualQty}" class="w-full px-3 py-2 rounded-lg border border-slate-200 font-bold" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-slate-500 mb-1 font-semibold">التاريخ</label>
+            <input id="esDate" type="date" required value="${esc(st.date)}" class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+          </div>
+          <div class="flex gap-2 pt-1">
+            <button type="submit" class="flex-1 py-2.5 rounded-xl bg-[#1B365D] text-white font-bold">حفظ التعديل</button>
+            <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 font-bold">إلغاء</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('editStkForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        st.bookQty = Number(document.getElementById('esBook').value);
+        st.actualQty = Number(document.getElementById('esActual').value);
+        st.date = document.getElementById('esDate').value;
+        saveState();
+        closeModal();
+        showToast('تم تعديل سجل الجرد');
+        render();
+      });
+    };
+
+    window.confirmDeleteStocktake = (stkId) => {
+      openModal(`
+        <h3 class="text-base font-bold text-rose-600 mb-2">حذف سجل الجرد؟</h3>
+        <p class="text-xs text-slate-600 mb-4">هل تريد حذف عملية الجرد هذه من السجل؟</p>
+        <div class="flex gap-2 text-xs">
+          <button id="confirmDelStkBtn" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-white font-bold">نعم، حذف</button>
+          <button onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 font-bold">إلغاء</button>
+        </div>
+      `);
+      document.getElementById('confirmDelStkBtn').addEventListener('click', () => {
+        state.stocktakes = state.stocktakes.filter(x => x.id !== stkId);
+        saveState();
+        closeModal();
+        showToast('تم حذف سجل الجرد');
+        render();
+      });
+    };
+
+    window.openEditCashMoveModal = (cmId) => {
+      const cm = state.cashMoves.find(x => x.id === cmId);
+      if (!cm) return;
+      openModal(`
+        <h3 class="text-base font-bold text-[#1B365D] mb-3">تعديل حركة الخزنة (${esc(cm.id)})</h3>
+        <form id="editCmForm" class="space-y-3 text-xs">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-slate-500 mb-1 font-semibold">نوع الحركة</label>
+              <select id="ecmType" class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white">
+                <option value="إيداع / وارد" ${cm.type === 'إيداع / وارد' ? 'selected' : ''}>إيداع / وارد</option>
+                <option value="سحب / صادر" ${cm.type === 'سحب / صادر' ? 'selected' : ''}>سحب / صادر</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-slate-500 mb-1 font-semibold">التاريخ</label>
+              <input id="ecmDate" type="date" required value="${esc(cm.date)}" class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-slate-500 mb-1 font-semibold">المبلغ (ج.م)</label>
+            <input id="ecmAmount" type="number" step="0.01" min="0.01" required value="${cm.amount}" class="w-full px-3 py-2 rounded-lg border border-slate-200 font-bold" />
+          </div>
+          <div>
+            <label class="block text-slate-500 mb-1 font-semibold">البيان</label>
+            <input id="ecmDesc" type="text" required value="${esc(cm.desc)}" class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+          </div>
+          <div class="flex gap-2 pt-1">
+            <button type="submit" class="flex-1 py-2.5 rounded-xl bg-[#1B365D] text-white font-bold">حفظ التعديل</button>
+            <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 font-bold">إلغاء</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('editCmForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        cm.type = document.getElementById('ecmType').value;
+        cm.date = document.getElementById('ecmDate').value;
+        cm.amount = Number(document.getElementById('ecmAmount').value);
+        cm.desc = document.getElementById('ecmDesc').value.trim();
+        saveState();
+        closeModal();
+        showToast('تم تعديل حركة الخزنة وتحديث الرصيد');
+        render();
+      });
+    };
+
+    window.confirmDeleteCashMove = (cmId) => {
+      openModal(`
+        <h3 class="text-base font-bold text-rose-600 mb-2">حذف حركة الخزنة (${esc(cmId)})؟</h3>
+        <p class="text-xs text-slate-600 mb-4">سيتم حذف الحركة وتحديث رصيد الخزنة تلقائياً.</p>
+        <div class="flex gap-2 text-xs">
+          <button id="confirmDelCmBtn" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-white font-bold">نعم، حذف</button>
+          <button onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 font-bold">إلغاء</button>
+        </div>
+      `);
+      document.getElementById('confirmDelCmBtn').addEventListener('click', () => {
+        state.cashMoves = state.cashMoves.filter(x => x.id !== cmId);
+        saveState();
+        closeModal();
+        showToast('تم حذف حركة الخزنة وتحديث الرصيد');
+        render();
+      });
+    };
+
+
+    window.openExpenseCategoriesModal = () => {
+      const cats = state.expenseCategories || DEFAULT_EXPENSE_CATEGORIES;
+      openModal(`
+        <div class="space-y-3 text-xs">
+          <div class="flex justify-between items-center">
+            <h3 class="text-base font-bold text-[#1B365D]">إدارة تصنيفات المصروفات</h3>
+            <button type="button" onclick="closeModal()" class="text-slate-500 font-bold">إغلاق</button>
+          </div>
+          <form id="addExpCatForm" class="flex gap-2">
+            <input id="newExpCatName" type="text" required placeholder="اسم التصنيف الجديد..." class="flex-1 px-3 py-2 rounded-lg border border-slate-200" />
+            <button type="submit" class="px-4 py-2 rounded-lg bg-[#1B365D] text-white font-bold">إضافة</button>
+          </form>
+          <div class="space-y-1.5 max-h-64 overflow-y-auto">
+            ${cats.map((c, idx) => `
+              <div class="flex items-center gap-1.5 bg-slate-50 p-2 rounded-lg border border-slate-200">
+                <input id="catInput_${idx}" type="text" value="${esc(c)}" class="flex-1 px-2 py-1 rounded border border-slate-200 bg-white font-semibold" />
+                <button type="button" onclick="renameExpenseCategory(${idx})" class="px-2.5 py-1 rounded bg-amber-50 text-amber-700 font-bold">حفظ</button>
+                <button type="button" onclick="deleteExpenseCategory(${idx})" class="px-2 py-1 rounded bg-rose-50 text-rose-600 font-bold"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `);
+
+      document.getElementById('addExpCatForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('newExpCatName').value.trim();
+        if (!name) return;
+        if (state.expenseCategories.includes(name)) return showToast('التصنيف موجود بالفعل');
+        state.expenseCategories.push(name);
+        saveState();
+        showToast('تمت إضافة التصنيف');
+        openExpenseCategoriesModal();
+        render();
+      });
+    };
+
+    window.renameExpenseCategory = (idx) => {
+      const oldName = state.expenseCategories[idx];
+      const newName = document.getElementById('catInput_' + idx).value.trim();
+      if (!newName) return showToast('أدخل اسماً صحيحاً');
+      if (newName !== oldName && state.expenseCategories.includes(newName)) return showToast('هذا الاسم مستخدم بالفعل');
+      state.expenseCategories[idx] = newName;
+      state.expenses.forEach(ex => { if (ex.category === oldName) ex.category = newName; });
+      saveState();
+      showToast('تم تعديل اسم التصنيف');
+      openExpenseCategoriesModal();
+      render();
+    };
+
+    window.deleteExpenseCategory = (idx) => {
+      if (state.expenseCategories.length <= 1) return showToast('يجب بقاء تصنيف واحد على الأقل');
+      state.expenseCategories.splice(idx, 1);
+      saveState();
+      showToast('تم حذف التصنيف');
+      openExpenseCategoriesModal();
+      render();
+    };
+
+    window.openEditExpenseModal = (expId) => {
+      const ex = state.expenses.find(x => x.id === expId);
+      if (!ex) return;
+      const baseCats = state.expenseCategories && state.expenseCategories.length ? state.expenseCategories : DEFAULT_EXPENSE_CATEGORIES;
+      const cats = baseCats.includes(ex.category) ? baseCats : [ex.category, ...baseCats];
+      openModal(`
+        <h3 class="text-base font-bold text-[#1B365D] mb-3">تعديل المصروف (${esc(ex.id)})</h3>
+        <form id="editExpForm" class="space-y-3 text-xs">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-slate-500 mb-1 font-semibold">البند</label>
+              <select id="eexCat" class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white">
+                ${cats.map(c => `<option value="${c}" ${ex.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-slate-500 mb-1 font-semibold">طريقة الدفع</label>
+              <select id="eexMethod" class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white">
+                <option value="كاش (نقدي الخزنة)" ${(ex.method === 'كاش (نقدي الخزنة)' || ex.method === 'نقدي (الخزنة)') ? 'selected' : ''}>كاش (نقدي الخزنة)</option>
+                <option value="آجل" ${ex.method === 'آجل' ? 'selected' : ''}>آجل</option>
+                <option value="تحويل بنكي" ${ex.method === 'تحويل بنكي' ? 'selected' : ''}>تحويل بنكي</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-slate-500 mb-1 font-semibold">المبلغ (ج.م)</label>
+              <input id="eexAmount" type="number" step="0.01" min="0.01" required value="${ex.amount}" class="w-full px-3 py-2 rounded-lg border border-slate-200 font-bold text-rose-600" />
+            </div>
+            <div>
+              <label class="block text-slate-500 mb-1 font-semibold">التاريخ</label>
+              <input id="eexDate" type="date" required value="${esc(ex.date)}" class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-slate-500 mb-1 font-semibold">وصف المصروف</label>
+            <input id="eexDesc" type="text" required value="${esc(ex.desc)}" class="w-full px-3 py-2 rounded-lg border border-slate-200" />
+          </div>
+          <div class="flex gap-2 pt-1">
+            <button type="submit" class="flex-1 py-2.5 rounded-xl bg-[#1B365D] text-white font-bold">حفظ التعديل</button>
+            <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 font-bold">إلغاء</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('editExpForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        ex.category = document.getElementById('eexCat').value;
+        ex.method = document.getElementById('eexMethod').value;
+        ex.amount = Number(document.getElementById('eexAmount').value);
+        ex.date = document.getElementById('eexDate').value;
+        ex.desc = document.getElementById('eexDesc').value.trim();
+        saveState();
+        closeModal();
+        showToast('تم تعديل المصروف وتحديث الأرباح والخزنة');
+        render();
+      });
+    };
+
+    window.confirmDeleteExpense = (expId) => {
+      openModal(`
+        <h3 class="text-base font-bold text-rose-600 mb-2">حذف المصروف (${esc(expId)})؟</h3>
+        <p class="text-xs text-slate-600 mb-4">سيتم حذف المصروف وعكس تأثيره على صافي الربح والخزنة.</p>
+        <div class="flex gap-2 text-xs">
+          <button id="confirmDelExpBtn" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-white font-bold">نعم، حذف</button>
+          <button onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 font-bold">إلغاء</button>
+        </div>
+      `);
+      document.getElementById('confirmDelExpBtn').addEventListener('click', () => {
+        state.expenses = state.expenses.filter(x => x.id !== expId);
+        saveState();
+        closeModal();
+        showToast('تم حذف المصروف وتحديث الأرباح والخزنة');
+        render();
+      });
+    };
+
+    window.openCashOpeningModal = () => {
+      openModal(`
+        <h3 class="text-base font-bold text-[#1B365D] mb-3">تعديل رصيد أول المدة للخزنة</h3>
+        <form id="cashOpenForm" class="space-y-3 text-xs">
+          <input id="coVal" type="number" step="0.01" value="${state.cashOpening}" required class="w-full px-3 py-2 rounded-lg border border-slate-200 font-bold" />
+          <div class="flex gap-2">
+            <button type="submit" class="flex-1 py-2.5 rounded-xl bg-[#1B365D] text-white font-bold">تحديث</button>
+            <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 font-bold">إلغاء</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('cashOpenForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.cashOpening = Number(document.getElementById('coVal').value || 0);
+        saveState();
+        closeModal();
+        showToast('تم تحديث رصيد أول المدة');
+        render();
+      });
+    };
+
+    // ── Backup & Google Drive Modal ──
+    function downloadJsonBackup() {
+      state.lastBackupAt = new Date().toLocaleString('ar-EG');
+      saveState();
+      const filename = `backup_mohaseb_${todayStr()}.json`;
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+      return filename;
+    }
+
+    async function shareToGoogleDrive() {
+      state.lastBackupAt = new Date().toLocaleString('ar-EG');
+      saveState();
+      const filename = `backup_mohaseb_${todayStr()}.json`;
+      const jsonStr = JSON.stringify(state, null, 2);
+      const file = new File([jsonStr], filename, { type: 'application/json' });
+
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: `نسخة احتياطية - ${state.company?.name || 'المحاسب المتكامل'}`,
+            text: 'ملف النسخة الاحتياطية لبيانات المحاسبة والمخزون'
+          });
+          showToast('اختر «حفظ في Drive» لإتمام النسخ على جوجل درايف');
+          closeModal();
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+
+      downloadJsonBackup();
+      window.open('https://drive.google.com/drive/my-drive', '_blank', 'noopener');
+      showToast('تم تحميل الملف وفتح جوجل درايف لرفعه');
+      closeModal();
+    }
+
+    window.openBackupModal = () => {
+      openModal(`
+        <div class="space-y-3 text-xs">
+          <div class="flex justify-between items-center">
+            <h3 class="text-base font-bold text-[#1B365D]">النسخ الاحتياطي والاستعادة</h3>
+            <button type="button" onclick="closeModal()" class="text-slate-500 font-bold">إغلاق</button>
+          </div>
+          ${state.lastBackupAt ? `<div class="bg-emerald-50 text-emerald-700 px-3 py-2 rounded-lg font-semibold">آخر نسخة احتياطية: ${esc(state.lastBackupAt)}</div>` : ''}
+          <button type="button" id="btnDriveBackup" class="w-full py-3 rounded-xl bg-[#1B365D] text-white font-bold flex items-center justify-center gap-2">
+            <i data-lucide="cloud-upload" class="w-4 h-4"></i> حفظ نسخة احتياطية على Google Drive
+          </button>
+          <p class="text-[11px] text-slate-500 leading-relaxed">على هواتف أندرويد تفتح نافذة المشاركة لاختيار «حفظ في Drive» مباشرة، وعلى الكمبيوتر يتم تحميل ملف النسخة وفتح جوجل درايف لرفعه.</p>
+          <button type="button" id="btnLocalBackup" class="w-full py-2.5 rounded-xl bg-slate-100 text-slate-800 font-bold flex items-center justify-center gap-2">
+            <i data-lucide="download" class="w-4 h-4"></i> تحميل نسخة احتياطية على الجهاز (JSON)
+          </button>
+          <div class="border-t border-slate-200 pt-3 space-y-2">
+            <label class="block font-bold text-[#1B365D]">استعادة نسخة احتياطية (من الجهاز أو Google Drive)</label>
+            <input id="restoreFileInput" type="file" accept=".json,application/json" class="w-full text-xs file:ml-2 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-sky-50 file:text-sky-700 file:font-bold" />
+          </div>
+        </div>
+      `);
+
+      document.getElementById('btnDriveBackup').addEventListener('click', shareToGoogleDrive);
+      document.getElementById('btnLocalBackup').addEventListener('click', () => {
+        downloadJsonBackup();
+        showToast('تم تحميل النسخة الاحتياطية على الجهاز');
+        closeModal();
+      });
+      document.getElementById('restoreFileInput').addEventListener('change', (e) => {
+        const f = e.target.files[0];
+        if (!f) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const data = JSON.parse(reader.result);
+            if (!Array.isArray(data.items) || !Array.isArray(data.sales)) {
+              return showToast('ملف النسخة الاحتياطية غير صالح');
+            }
+            const def = getDefaultState();
+            state = { ...def, ...data, company: { ...def.company, ...(data.company || {}) } };
+            saveState();
+            closeModal();
+            showToast('تمت استعادة البيانات بنجاح');
+            render();
+          } catch (err) {
+            showToast('تعذر قراءة ملف النسخة الاحتياطية');
+          }
+        };
+        reader.readAsText(f);
+      });
+    };
+
+    document.getElementById('btnBackup').addEventListener('click', openBackupModal);
+
+    document.getElementById('btnResetDemo').addEventListener('click', () => {
+      openModal(`
+        <h3 class="text-base font-bold text-rose-600 mb-2">إعادة ضبط البيانات؟</h3>
+        <p class="text-xs text-slate-600 mb-4">سيتم مسح جميع الفواتير والحركات المسجلة والعودة لبيانات المثال الافتراضية.</p>
+        <div class="flex gap-2 text-xs">
+          <button id="confirmResetBtn" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-white font-bold">نعم، إعادة ضبط</button>
+          <button onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 font-bold">إلغاء</button>
+        </div>
+      `);
+      document.getElementById('confirmResetBtn').addEventListener('click', () => {
+        state = getDefaultState();
+        saveState();
+        closeModal();
+        showToast('تمت إعادة ضبط البيانات');
+        render();
+      });
+    });
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeTab = btn.dataset.tab;
+        render();
+      });
+    });
+
+    window.addEventListener('load', () => { render(); });
+  </script>
+</body>
+</html>
